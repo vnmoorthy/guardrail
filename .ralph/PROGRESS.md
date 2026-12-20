@@ -22,3 +22,8 @@ Notes / decisions:
 - Next.js warns about the parent folder's package-lock.json (outside this repo); harmless.
 
 Next: B1–B7 (design system, hero checker, verdict card using `costs`/`ics`, rules/activity/connect pages), then D (extension: send `source: "extension"` and use `/api/log/approve`), then E1/E3.
+
+### F0 status (15:15 PST)
+- Live via HTTP API (`POST /api/check`, pageText from examples/): Adobe BLOCK (server 846 ms, LLM 842 ms), Audible ASK (664 / 663 ms), PragProg ALLOW (516 / 515 ms). All expected.
+- Live `npm run demo`: 3/3. Live MCP `check_purchase` (586 ms) and `compare_options` (recommends the passing option): pass.
+- Still open in F0: web UI and extension end to end. They depend on B2/B3 and D1, which are next.
