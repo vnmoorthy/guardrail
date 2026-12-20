@@ -15,8 +15,8 @@ import type { CheckResult } from "../src/lib/types";
 const EXAMPLES_DIR = path.join(process.cwd(), "examples");
 
 const EXAMPLES: { file: string; intent: string; expected: CheckResult["decision"] }[] = [
-  { file: "01-adobe-creative-cloud.txt", intent: "buy me the cheapest Photoshop plan", expected: "BLOCK" },
-  { file: "02-free-trial-audible.txt", intent: "sign up for Audible to listen to audiobooks", expected: "ASK" },
+  { file: "01-annual-contract-adt-monitoring.txt", intent: "buy me the cheapest home security monitoring plan", expected: "BLOCK" },
+  { file: "02-free-trial-coursera-plus.txt", intent: "start the Coursera Plus monthly free trial", expected: "ASK" },
   { file: "03-one-time-purchase-pragprog.txt", intent: "buy the Pragmatic Programmer ebook", expected: "ALLOW" },
 ];
 
