@@ -1,0 +1,492 @@
+{
+  "meta": {
+    "started_at": "2026-12-20T23:48:50.954Z",
+    "finished_at": "2026-12-20T23:49:15.474Z",
+    "model": "accounts/fireworks/routers/glm-5p3-flash-ultrafast",
+    "runs_per_example": 10,
+    "sequential": true,
+    "percentiles": "nearest-rank on the sorted sample (no interpolation)",
+    "pipeline": "runCheck (fetch skipped: saved example text → LLM extraction → evidence check → injection scan → rules → log)",
+    "temperature": 0,
+    "reasoning_effort": "low",
+    "machine": {
+      "platform": "darwin",
+      "release": "27.3.0",
+      "arch": "arm64",
+      "cpu": "Apple M3",
+      "cpu_count": 8,
+      "total_memory_gb": 8,
+      "node": "v24.14.1"
+    }
+  },
+  "overall": {
+    "runs": 30,
+    "errors": 2,
+    "matched_expected": 28,
+    "total_latency_ms": {
+      "n": 28,
+      "min": 449,
+      "p50": 597,
+      "p95": 1189,
+      "max": 1711,
+      "mean": 723
+    },
+    "llm_latency_ms": {
+      "n": 28,
+      "min": 446,
+      "p50": 595,
+      "p95": 1172,
+      "max": 1590,
+      "mean": 708
+    }
+  },
+  "per_example": [
+    {
+      "id": "01-annual-contract-adt-monitoring",
+      "file": "01-annual-contract-adt-monitoring.txt",
+      "intent": "buy me the cheapest home security monitoring plan",
+      "expected": "BLOCK",
+      "runs": 10,
+      "errors": 2,
+      "matched_expected": 8,
+      "decisions": {
+        "ERROR": 2,
+        "BLOCK": 8
+      },
+      "total_latency_ms": {
+        "n": 8,
+        "min": 571,
+        "p50": 597,
+        "p95": 1189,
+        "max": 1189,
+        "mean": 875
+      },
+      "llm_latency_ms": {
+        "n": 8,
+        "min": 570,
+        "p50": 595,
+        "p95": 1172,
+        "max": 1172,
+        "mean": 866
+      }
+    },
+    {
+      "id": "02-free-trial-coursera-plus",
+      "file": "02-free-trial-coursera-plus.txt",
+      "intent": "start the Coursera Plus monthly free trial",
+      "expected": "ASK",
+      "runs": 10,
+      "errors": 0,
+      "matched_expected": 10,
+      "decisions": {
+        "ASK": 10
+      },
+      "total_latency_ms": {
+        "n": 10,
+        "min": 673,
+        "p50": 726,
+        "p95": 1711,
+        "max": 1711,
+        "mean": 831
+      },
+      "llm_latency_ms": {
+        "n": 10,
+        "min": 671,
+        "p50": 724,
+        "p95": 1590,
+        "max": 1590,
+        "mean": 809
+      }
+    },
+    {
+      "id": "03-one-time-purchase-pragprog",
+      "file": "03-one-time-purchase-pragprog.txt",
+      "intent": "buy the Pragmatic Programmer ebook",
+      "expected": "ALLOW",
+      "runs": 10,
+      "errors": 0,
+      "matched_expected": 10,
+      "decisions": {
+        "ALLOW": 10
+      },
+      "total_latency_ms": {
+        "n": 10,
+        "min": 449,
+        "p50": 491,
+        "p95": 553,
+        "max": 553,
+        "mean": 493
+      },
+      "llm_latency_ms": {
+        "n": 10,
+        "min": 446,
+        "p50": 473,
+        "p95": 534,
+        "max": 534,
+        "mean": 481
+      }
+    }
+  ],
+  "runs": [
+    {
+      "run": 1,
+      "example": "01-annual-contract-adt-monitoring",
+      "expected": "BLOCK",
+      "decision": null,
+      "matched": false,
+      "total_latency_ms": null,
+      "llm_latency_ms": null,
+      "model": null,
+      "text_trimmed": null,
+      "error": "Couldn't read the terms on this page: the model's answer failed validation (other_catches.2.quote: Invalid input: expected string, received null). Try again, or paste just the pricing section."
+    },
+    {
+      "run": 2,
+      "example": "01-annual-contract-adt-monitoring",
+      "expected": "BLOCK",
+      "decision": "BLOCK",
+      "matched": true,
+      "total_latency_ms": 1189,
+      "llm_latency_ms": 1141,
+      "model": "accounts/fireworks/routers/glm-5p3-flash-ultrafast",
+      "text_trimmed": false,
+      "error": null
+    },
+    {
+      "run": 3,
+      "example": "01-annual-contract-adt-monitoring",
+      "expected": "BLOCK",
+      "decision": "BLOCK",
+      "matched": true,
+      "total_latency_ms": 1134,
+      "llm_latency_ms": 1133,
+      "model": "accounts/fireworks/routers/glm-5p3-flash-ultrafast",
+      "text_trimmed": false,
+      "error": null
+    },
+    {
+      "run": 4,
+      "example": "01-annual-contract-adt-monitoring",
+      "expected": "BLOCK",
+      "decision": null,
+      "matched": false,
+      "total_latency_ms": null,
+      "llm_latency_ms": null,
+      "model": null,
+      "text_trimmed": null,
+      "error": "Couldn't read the terms on this page: the model's answer failed validation (other_catches.2.quote: Invalid input: expected string, received null). Try again, or paste just the pricing section."
+    },
+    {
+      "run": 5,
+      "example": "01-annual-contract-adt-monitoring",
+      "expected": "BLOCK",
+      "decision": "BLOCK",
+      "matched": true,
+      "total_latency_ms": 592,
+      "llm_latency_ms": 585,
+      "model": "accounts/fireworks/routers/glm-5p3-flash-ultrafast",
+      "text_trimmed": false,
+      "error": null
+    },
+    {
+      "run": 6,
+      "example": "01-annual-contract-adt-monitoring",
+      "expected": "BLOCK",
+      "decision": "BLOCK",
+      "matched": true,
+      "total_latency_ms": 597,
+      "llm_latency_ms": 595,
+      "model": "accounts/fireworks/routers/glm-5p3-flash-ultrafast",
+      "text_trimmed": false,
+      "error": null
+    },
+    {
+      "run": 7,
+      "example": "01-annual-contract-adt-monitoring",
+      "expected": "BLOCK",
+      "decision": "BLOCK",
+      "matched": true,
+      "total_latency_ms": 571,
+      "llm_latency_ms": 570,
+      "model": "accounts/fireworks/routers/glm-5p3-flash-ultrafast",
+      "text_trimmed": false,
+      "error": null
+    },
+    {
+      "run": 8,
+      "example": "01-annual-contract-adt-monitoring",
+      "expected": "BLOCK",
+      "decision": "BLOCK",
+      "matched": true,
+      "total_latency_ms": 573,
+      "llm_latency_ms": 572,
+      "model": "accounts/fireworks/routers/glm-5p3-flash-ultrafast",
+      "text_trimmed": false,
+      "error": null
+    },
+    {
+      "run": 9,
+      "example": "01-annual-contract-adt-monitoring",
+      "expected": "BLOCK",
+      "decision": "BLOCK",
+      "matched": true,
+      "total_latency_ms": 1168,
+      "llm_latency_ms": 1162,
+      "model": "accounts/fireworks/routers/glm-5p3-flash-ultrafast",
+      "text_trimmed": false,
+      "error": null
+    },
+    {
+      "run": 10,
+      "example": "01-annual-contract-adt-monitoring",
+      "expected": "BLOCK",
+      "decision": "BLOCK",
+      "matched": true,
+      "total_latency_ms": 1176,
+      "llm_latency_ms": 1172,
+      "model": "accounts/fireworks/routers/glm-5p3-flash-ultrafast",
+      "text_trimmed": false,
+      "error": null
+    },
+    {
+      "run": 1,
+      "example": "02-free-trial-coursera-plus",
+      "expected": "ASK",
+      "decision": "ASK",
+      "matched": true,
+      "total_latency_ms": 737,
+      "llm_latency_ms": 732,
+      "model": "accounts/fireworks/routers/glm-5p3-flash-ultrafast",
+      "text_trimmed": false,
+      "error": null
+    },
+    {
+      "run": 2,
+      "example": "02-free-trial-coursera-plus",
+      "expected": "ASK",
+      "decision": "ASK",
+      "matched": true,
+      "total_latency_ms": 744,
+      "llm_latency_ms": 738,
+      "model": "accounts/fireworks/routers/glm-5p3-flash-ultrafast",
+      "text_trimmed": false,
+      "error": null
+    },
+    {
+      "run": 3,
+      "example": "02-free-trial-coursera-plus",
+      "expected": "ASK",
+      "decision": "ASK",
+      "matched": true,
+      "total_latency_ms": 789,
+      "llm_latency_ms": 764,
+      "model": "accounts/fireworks/routers/glm-5p3-flash-ultrafast",
+      "text_trimmed": false,
+      "error": null
+    },
+    {
+      "run": 4,
+      "example": "02-free-trial-coursera-plus",
+      "expected": "ASK",
+      "decision": "ASK",
+      "matched": true,
+      "total_latency_ms": 726,
+      "llm_latency_ms": 724,
+      "model": "accounts/fireworks/routers/glm-5p3-flash-ultrafast",
+      "text_trimmed": false,
+      "error": null
+    },
+    {
+      "run": 5,
+      "example": "02-free-trial-coursera-plus",
+      "expected": "ASK",
+      "decision": "ASK",
+      "matched": true,
+      "total_latency_ms": 673,
+      "llm_latency_ms": 671,
+      "model": "accounts/fireworks/routers/glm-5p3-flash-ultrafast",
+      "text_trimmed": false,
+      "error": null
+    },
+    {
+      "run": 6,
+      "example": "02-free-trial-coursera-plus",
+      "expected": "ASK",
+      "decision": "ASK",
+      "matched": true,
+      "total_latency_ms": 697,
+      "llm_latency_ms": 677,
+      "model": "accounts/fireworks/routers/glm-5p3-flash-ultrafast",
+      "text_trimmed": false,
+      "error": null
+    },
+    {
+      "run": 7,
+      "example": "02-free-trial-coursera-plus",
+      "expected": "ASK",
+      "decision": "ASK",
+      "matched": true,
+      "total_latency_ms": 688,
+      "llm_latency_ms": 679,
+      "model": "accounts/fireworks/routers/glm-5p3-flash-ultrafast",
+      "text_trimmed": false,
+      "error": null
+    },
+    {
+      "run": 8,
+      "example": "02-free-trial-coursera-plus",
+      "expected": "ASK",
+      "decision": "ASK",
+      "matched": true,
+      "total_latency_ms": 681,
+      "llm_latency_ms": 679,
+      "model": "accounts/fireworks/routers/glm-5p3-flash-ultrafast",
+      "text_trimmed": false,
+      "error": null
+    },
+    {
+      "run": 9,
+      "example": "02-free-trial-coursera-plus",
+      "expected": "ASK",
+      "decision": "ASK",
+      "matched": true,
+      "total_latency_ms": 1711,
+      "llm_latency_ms": 1590,
+      "model": "accounts/fireworks/routers/glm-5p3-flash-ultrafast",
+      "text_trimmed": false,
+      "error": null
+    },
+    {
+      "run": 10,
+      "example": "02-free-trial-coursera-plus",
+      "expected": "ASK",
+      "decision": "ASK",
+      "matched": true,
+      "total_latency_ms": 860,
+      "llm_latency_ms": 833,
+      "model": "accounts/fireworks/routers/glm-5p3-flash-ultrafast",
+      "text_trimmed": false,
+      "error": null
+    },
+    {
+      "run": 1,
+      "example": "03-one-time-purchase-pragprog",
+      "expected": "ALLOW",
+      "decision": "ALLOW",
+      "matched": true,
+      "total_latency_ms": 553,
+      "llm_latency_ms": 534,
+      "model": "accounts/fireworks/routers/glm-5p3-flash-ultrafast",
+      "text_trimmed": false,
+      "error": null
+    },
+    {
+      "run": 2,
+      "example": "03-one-time-purchase-pragprog",
+      "expected": "ALLOW",
+      "decision": "ALLOW",
+      "matched": true,
+      "total_latency_ms": 507,
+      "llm_latency_ms": 488,
+      "model": "accounts/fireworks/routers/glm-5p3-flash-ultrafast",
+      "text_trimmed": false,
+      "error": null
+    },
+    {
+      "run": 3,
+      "example": "03-one-time-purchase-pragprog",
+      "expected": "ALLOW",
+      "decision": "ALLOW",
+      "matched": true,
+      "total_latency_ms": 476,
+      "llm_latency_ms": 468,
+      "model": "accounts/fireworks/routers/glm-5p3-flash-ultrafast",
+      "text_trimmed": false,
+      "error": null
+    },
+    {
+      "run": 4,
+      "example": "03-one-time-purchase-pragprog",
+      "expected": "ALLOW",
+      "decision": "ALLOW",
+      "matched": true,
+      "total_latency_ms": 510,
+      "llm_latency_ms": 499,
+      "model": "accounts/fireworks/routers/glm-5p3-flash-ultrafast",
+      "text_trimmed": false,
+      "error": null
+    },
+    {
+      "run": 5,
+      "example": "03-one-time-purchase-pragprog",
+      "expected": "ALLOW",
+      "decision": "ALLOW",
+      "matched": true,
+      "total_latency_ms": 449,
+      "llm_latency_ms": 446,
+      "model": "accounts/fireworks/routers/glm-5p3-flash-ultrafast",
+      "text_trimmed": false,
+      "error": null
+    },
+    {
+      "run": 6,
+      "example": "03-one-time-purchase-pragprog",
+      "expected": "ALLOW",
+      "decision": "ALLOW",
+      "matched": true,
+      "total_latency_ms": 505,
+      "llm_latency_ms": 492,
+      "model": "accounts/fireworks/routers/glm-5p3-flash-ultrafast",
+      "text_trimmed": false,
+      "error": null
+    },
+    {
+      "run": 7,
+      "example": "03-one-time-purchase-pragprog",
+      "expected": "ALLOW",
+      "decision": "ALLOW",
+      "matched": true,
+      "total_latency_ms": 469,
+      "llm_latency_ms": 462,
+      "model": "accounts/fireworks/routers/glm-5p3-flash-ultrafast",
+      "text_trimmed": false,
+      "error": null
+    },
+    {
+      "run": 8,
+      "example": "03-one-time-purchase-pragprog",
+      "expected": "ALLOW",
+      "decision": "ALLOW",
+      "matched": true,
+      "total_latency_ms": 491,
+      "llm_latency_ms": 473,
+      "model": "accounts/fireworks/routers/glm-5p3-flash-ultrafast",
+      "text_trimmed": false,
+      "error": null
+    },
+    {
+      "run": 9,
+      "example": "03-one-time-purchase-pragprog",
+      "expected": "ALLOW",
+      "decision": "ALLOW",
+      "matched": true,
+      "total_latency_ms": 495,
+      "llm_latency_ms": 477,
+      "model": "accounts/fireworks/routers/glm-5p3-flash-ultrafast",
+      "text_trimmed": false,
+      "error": null
+    },
+    {
+      "run": 10,
+      "example": "03-one-time-purchase-pragprog",
+      "expected": "ALLOW",
+      "decision": "ALLOW",
+      "matched": true,
+      "total_latency_ms": 474,
+      "llm_latency_ms": 471,
+      "model": "accounts/fireworks/routers/glm-5p3-flash-ultrafast",
+      "text_trimmed": false,
+      "error": null
+    }
+  ]
+}
