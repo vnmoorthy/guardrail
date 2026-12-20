@@ -1,0 +1,8 @@
+{
+  "monthly_budget_usd": 100,
+  "allow_subscriptions": "ask",
+  "max_commitment_months": 1,
+  "block_if_early_termination_fee": true,
+  "max_added_fees_percent": 10,
+  "require_trial_reminder": true
+}

@@ -1,0 +1,103 @@
+import { z } from "zod";
+
+/** A field extracted from the page: a value plus the verbatim quote that proves it. */
+const evidenced = <T extends z.ZodTypeAny>(value: T) =>
+  z.object({
+    value: value.nullable(),
+    quote: z.string().nullable(),
+  });
+
+export const BillingPeriod = z.enum([
+  "one_time",
+  "monthly",
+  "quarterly",
+  "semiannual",
+  "annual",
+  "other",
+]);
+export type BillingPeriod = z.infer<typeof BillingPeriod>;
+
+export const CancelMethod = z.enum([
+  "self_serve",
+  "email",
+  "chat",
+  "phone",
+  "mail",
+  "other",
+]);
+export type CancelMethod = z.infer<typeof CancelMethod>;
+
+/** Structured terms extracted from a checkout/pricing page by the LLM. */
+export const ExtractionSchema = z.object({
+  price_today: evidenced(z.number()),
+  recurring_price: evidenced(z.number()),
+  billing_period: evidenced(BillingPeriod),
+  /** Plain-language description of the trial and when it converts, e.g. "7-day free trial, then $9.99/month". */
+  trial_converts_on_or_after: evidenced(z.string()),
+  /** Length of the free trial in days, if any. */
+  trial_days: evidenced(z.number().int()),
+  /** Minimum commitment in months (1 = none / monthly cancel). */
+  commitment_months: evidenced(z.number().int()),
+  /** Early termination / cancellation fee: a number (USD) or text like "50% of remaining dues". */
+  early_termination_fee: evidenced(z.union([z.number(), z.string()])),
+  cancel_method: evidenced(CancelMethod),
+  auto_renew: evidenced(z.boolean()),
+  pre_ticked_addons: z.array(
+    z.object({
+      name: z.string(),
+      price_impact: z.string().nullable(),
+      quote: z.string(),
+    })
+  ),
+  added_fees: z.array(
+    z.object({
+      name: z.string(),
+      amount: z.number().nullable(),
+      quote: z.string(),
+    })
+  ),
+  other_catches: z.array(
+    z.object({ name: z.string(), quote: z.string() })
+  ),
+});
+export type Extraction = z.infer<typeof ExtractionSchema>;
+
+export const RulesSchema = z.object({
+  monthly_budget_usd: z.number().positive(),
+  allow_subscriptions: z.enum(["allow", "ask", "block"]),
+  max_commitment_months: z.number().int().positive(),
+  block_if_early_termination_fee: z.boolean(),
+  max_added_fees_percent: z.number().min(0).max(100),
+  require_trial_reminder: z.boolean(),
+});
+export type Rules = z.infer<typeof RulesSchema>;
+
+export type Severity = "block" | "ask" | "info";
+
+export type Reason = {
+  rule: string;
+  severity: Severity;
+  message: string;
+  evidence: string | null;
+};
+
+export type Decision = "ALLOW" | "ASK" | "BLOCK";
+
+export type CheckResult = {
+  decision: Decision;
+  reasons: Reason[];
+  extraction: Extraction;
+  latency_ms: number;
+  url?: string;
+  intent?: string;
+  trial_days?: number | null;
+};
+
+export const CheckRequestSchema = z.object({
+  url: z.string().url().optional(),
+  pageText: z.string().min(1).optional(),
+  intent: z.string().optional(),
+  /** Per-check override rules; merged over the saved defaults. */
+  rules: RulesSchema.partial().optional(),
+});
+export type CheckRequest = z.infer<typeof CheckRequestSchema>;

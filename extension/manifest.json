@@ -1,0 +1,15 @@
+{
+  "manifest_version": 3,
+  "name": "Guardrail — check the fine print before you pay",
+  "version": "0.1.0",
+  "description": "Before checkout, click Check this page. Guardrail reads the real terms with evidence and answers ALLOW, ASK ME, or BLOCK against your money rules.",
+  "action": {
+    "default_popup": "popup.html",
+    "default_title": "Guardrail"
+  },
+  "icons": {
+    "128": "icon128.png"
+  },
+  "permissions": ["activeTab", "scripting", "downloads"],
+  "host_permissions": ["http://localhost:3000/*"]
+}
