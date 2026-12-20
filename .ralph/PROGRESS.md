@@ -86,3 +86,8 @@ Notes:
 - F0: web UI part done; extension part belongs to D.
 
 Next: F2 README, E3 DEMO.md (reset-rules step, `npm run dev` clears `.next`, BLOCK reasons per current examples), F15 measured latency range in README/DEMO, then D/E1/F8/F12/F18 if the other worker hasn't finished them.
+
+## 2026-12-20 15:45 PST — iteration 2c: README
+
+- F2: `README.md` written: problem/user, pipeline diagram, rules table, setup, API, MCP (Claude Code + Desktop), extension load-unpacked, models, how Nexus was used (only what PROGRESS records: `nexus model list` fast routers → GLM 5.3 Flash ultrafast, `reasoning_effort: "low"` finding), measured latency range with date (0.5–3.2 s, Dec 20), example excerpts with attribution note (F18 README part), limitations, AI-assistance disclosure. No unmeasured numbers.
+- F15 still open until DEMO.md (E3) exists; README and UI comply.
