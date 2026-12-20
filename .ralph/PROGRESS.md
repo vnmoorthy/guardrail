@@ -50,3 +50,21 @@ Top risks, in order:
 No key leakage found: `.env.local` and `data/` are ignored and absent from history, the health route reports only `keyConfigured`, and error paths don't echo the key or upstream bodies.
 
 Suggested order for the builder: F1 → F6 → B2/B3 (with F17) → F4/F5/F3 → B4–B7 → D1/D2 (with F12) → F2/E3/E1/F8 → the rest.
+
+## 2026-12-20 15:22 PST — iteration 2a: review fixes (security, evidence, accuracy)
+
+Done (verified):
+- F1 SSRF: new `src/lib/netguard.ts`. Every fetch hop (redirects followed by hand, max 5) is checked: http(s) only, no credentials, ports 80/443 only, refuses `localhost`/`.local`/`.internal`/dotless names, and any host whose DNS answers include loopback, private, link-local (169.254/metadata), CGNAT, unique-local, multicast, `0.0.0.0`, IPv4-mapped/NAT64 forms. Live: 127.0.0.1:8765, localhost:3000, localhost, 169.254.169.254, [::ffff:127.0.0.1], 0x7f000001, 2130706433, :8443 all → 400 in ≤40 ms; pragprog.com still fetched. MCP uses the same `runCheck`, so it is covered. Residual: DNS is resolved for the check and again by fetch (rebinding window); noted, not fixed.
+- F6: `rules` removed from `CheckRequestSchema`; `/api/check` answers 400 "Rules can't be changed per check" if a body carries it.
+- F10: `assertTrustedRequest` on every mutating route (check, rules PUT, rules reset, log DELETE, approve): Origin must be the app's own host or `chrome-extension://`, or absent (curl/scripts); `null` origin refused; JSON routes require `content-type: application/json`. Live: evil Origin → 403 on check/reset/DELETE log; text/plain → 400.
+- F7: user rules now in `data/rules.json` (gitignored); tracked `rules.json` is read-only defaults (reset copies them). Verified `git status` clean after PUT.
+- F16: cross-process lock file (`wx`, retry, 10 s stale recovery) around every read-modify-write; `approveOverride` runs inside it. Test spawns 2 child processes + in-process writers (45 entries, none lost).
+- F3: `src/lib/evidence.ts` checks every quote against the full page text (case/whitespace/curly-quote/dash normalised, "…" elisions allowed). Unverified quotes are removed from reasons and the extraction and flagged `evidence_unverified`; an unverified price adds an ASK reason and can never ALLOW. Live: the Adobe "Adobe Stock trial" catch was flagged unverified.
+- F5: prompt now spells out per-month-billed-annually; guard `fixPerMonthBilledAnnually` converts an `annual` period whose quote shows the same amount per month → monthly + 12-month commitment ($499/month billed annually → $5,988 first year, budget BLOCK). Also new: a `one_time` purchase never keeps a recurring price (live pragprog URL was coming back ASK "recurring subscription at $39.99"; now ALLOW).
+- F4: prompt: phone/mail cancel only when it's the only way; pre-ticked only when the page shows it already selected. Rule 9 message softened. Re-ran each example 3× over HTTP: block/ask reasons identical every run (Adobe BLOCK: subscription + 12-month commitment; Audible ASK: subscription + trial; PragProg ALLOW). Informational `other_catches` still vary in wording between runs (they never change the verdict). Latency 565–1307 ms.
+- F13: footer/aside inside main/article and aria-hidden text with terms words are kept; fixture tests.
+- F11: chose the rename: rule 1 now reads "above your spending limit of $X per purchase" (monthly cost for subscriptions); MCP descriptions updated. B4 must label the field the same way (noted in TODO).
+- F9: `predev` clears `.next`; `turbopack.root` set (no lockfile warning at start). DEMO.md part folded into E3.
+- Tests: 130 pass (new: netguard, evidence, api-guard, store lock/defaults, extract fine print). typecheck + build pass.
+
+Next: B1–B3 + F17 (home page and verdict card), then B4–B7, D, README/DEMO/E1.

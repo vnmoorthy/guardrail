@@ -36,7 +36,10 @@ export function evaluate(
     reasons.push({
       rule: "monthly_budget_usd",
       severity: "block",
-      message: `Monthly cost $${monthlyCost.toFixed(2)} exceeds your monthly budget of $${rules.monthly_budget_usd}.`,
+      message:
+        recurring !== null
+          ? `Costs $${monthlyCost.toFixed(2)} a month — above your spending limit of $${rules.monthly_budget_usd} per purchase.`
+          : `Costs $${monthlyCost.toFixed(2)} — above your spending limit of $${rules.monthly_budget_usd} per purchase.`,
       evidence: q(ex.recurring_price) ?? q(ex.price_today),
     });
   }
@@ -55,7 +58,7 @@ export function evaluate(
       reasons.push({
         rule: "allow_subscriptions",
         severity: "ask",
-        message: `This is a recurring subscription${periodLabel}${recurring !== null ? ` at $${recurring}` : ""} — your rules say to ask before subscribing.`,
+        message: `This is a recurring subscription${periodLabel}${recurring !== null ? ` at $${recurring.toFixed(2)}` : ""} — your rules say to ask before subscribing.`,
         evidence: q(ex.recurring_price) ?? q(ex.billing_period),
       });
     }
@@ -129,17 +132,17 @@ export function evaluate(
     reasons.push({
       rule: "max_price_usd",
       severity: "block",
-      message: `Price today $${today} is above the $${opts.max_price_usd} cap you set for this purchase.`,
+      message: `Price today $${today.toFixed(2)} is above the $${opts.max_price_usd} cap you set for this purchase.`,
       evidence: q(ex.price_today),
     });
   }
 
-  // 9. Phone-only / awkward cancellation
+  // 9. Phone-only / mail-only cancellation
   if (ex.cancel_method.value === "phone" || ex.cancel_method.value === "mail") {
     reasons.push({
       rule: "cancel_method",
       severity: "ask",
-      message: `Cancelling requires ${ex.cancel_method.value === "phone" ? "a phone call" : "postal mail"} — you cannot cancel online.`,
+      message: `The page only mentions cancelling by ${ex.cancel_method.value === "phone" ? "phone" : "postal mail"} — make sure you can cancel easily before you buy.`,
       evidence: q(ex.cancel_method),
     });
   }

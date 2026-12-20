@@ -4,6 +4,7 @@
   "private": true,
   "description": "Guardrail — your money rules, enforced on any AI agent",
   "scripts": {
+    "predev": "node -e \"require('fs').rmSync('.next',{recursive:true,force:true})\"",
     "dev": "next dev",
     "build": "next build",
     "start": "next start",

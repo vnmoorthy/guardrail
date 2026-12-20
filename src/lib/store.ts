@@ -13,7 +13,10 @@ import { RulesSchema, type CheckSource, type Decision, type Rules } from "./type
 export function guardrailHome(): string {
   return process.env.GUARDRAIL_HOME ?? process.cwd();
 }
-const rulesPath = () => path.join(guardrailHome(), "rules.json");
+/** Read-only defaults, tracked in git. */
+const defaultRulesPath = () => path.join(guardrailHome(), "rules.json");
+/** The user's saved rules (gitignored, so demo edits never dirty the repo). */
+const rulesPath = () => path.join(guardrailHome(), "data", "rules.json");
 const logPath = () => path.join(guardrailHome(), "data", "activity_log.json");
 
 export const MAX_LOG_ENTRIES = 500;
@@ -43,23 +46,73 @@ function serial<T>(fn: () => Promise<T>): Promise<T> {
   return run;
 }
 
-export async function loadRules(): Promise<Rules> {
+const LOCK_WAIT_MS = 3_000;
+const LOCK_STALE_MS = 10_000;
+
+/**
+ * Cross-process lock (the web server and the MCP server share data/): an
+ * exclusive-create lock file next to the target, with a short retry and
+ * stale-lock recovery if a process died holding it.
+ */
+async function withFileLock<T>(file: string, fn: () => Promise<T>): Promise<T> {
+  const lock = `${file}.lock`;
+  await fs.mkdir(path.dirname(file), { recursive: true });
+  const deadline = Date.now() + LOCK_WAIT_MS;
+  for (;;) {
+    try {
+      const handle = await fs.open(lock, "wx");
+      await handle.close();
+      break;
+    } catch (err) {
+      if ((err as NodeJS.ErrnoException).code !== "EEXIST") throw err;
+      const stat = await fs.stat(lock).catch(() => null);
+      if (stat && Date.now() - stat.mtimeMs > LOCK_STALE_MS) {
+        await fs.rm(lock, { force: true });
+        continue;
+      }
+      if (Date.now() > deadline) {
+        throw new GuardrailError("busy", "Guardrail's data files are busy. Try again in a moment.");
+      }
+      await new Promise((r) => setTimeout(r, 20 + Math.random() * 30));
+    }
+  }
   try {
-    const raw = JSON.parse(await fs.readFile(rulesPath(), "utf8"));
-    return RulesSchema.parse(raw);
+    return await fn();
+  } finally {
+    await fs.rm(lock, { force: true });
+  }
+}
+
+/** Serialised in-process and locked across processes. */
+const exclusive = <T>(file: string, fn: () => Promise<T>) =>
+  serial(() => withFileLock(file, fn));
+
+/** Defaults from the tracked rules.json, falling back to the built-in set. */
+export async function loadDefaultRules(): Promise<Rules> {
+  try {
+    return RulesSchema.parse(JSON.parse(await fs.readFile(defaultRulesPath(), "utf8")));
   } catch {
     return { ...DEFAULT_RULES };
   }
 }
 
+export async function loadRules(): Promise<Rules> {
+  try {
+    const raw = JSON.parse(await fs.readFile(rulesPath(), "utf8"));
+    return RulesSchema.parse(raw);
+  } catch {
+    return loadDefaultRules();
+  }
+}
+
 export async function saveRules(rules: Rules): Promise<Rules> {
   const valid = RulesSchema.parse(rules);
-  await serial(() => writeJsonAtomic(rulesPath(), valid));
+  await exclusive(rulesPath(), () => writeJsonAtomic(rulesPath(), valid));
   return valid;
 }
 
 export async function resetRules(): Promise<Rules> {
-  return saveRules({ ...DEFAULT_RULES });
+  return saveRules(await loadDefaultRules());
 }
 
 export const RULE_NAMES = Object.keys(DEFAULT_RULES) as (keyof Rules)[];
@@ -124,22 +177,24 @@ export async function readLog(): Promise<LogEntry[]> {
   }
 }
 
+function newEntry(entry: NewLogEntry): LogEntry {
+  return { ...entry, id: randomUUID(), timestamp: new Date().toISOString() };
+}
+
+async function appendUnlocked(full: LogEntry): Promise<void> {
+  const log = await readLog();
+  log.push(full);
+  await writeJsonAtomic(logPath(), log.slice(-MAX_LOG_ENTRIES));
+}
+
 export async function appendLog(entry: NewLogEntry): Promise<LogEntry> {
-  const full: LogEntry = {
-    ...entry,
-    id: randomUUID(),
-    timestamp: new Date().toISOString(),
-  };
-  await serial(async () => {
-    const log = await readLog();
-    log.push(full);
-    await writeJsonAtomic(logPath(), log.slice(-MAX_LOG_ENTRIES));
-  });
+  const full = newEntry(entry);
+  await exclusive(logPath(), () => appendUnlocked(full));
   return full;
 }
 
 export async function clearLog(): Promise<void> {
-  await serial(() => writeJsonAtomic(logPath(), []));
+  await exclusive(logPath(), () => writeJsonAtomic(logPath(), []));
 }
 
 /** Record that the user chose to go ahead despite an ASK/BLOCK verdict. */
@@ -147,24 +202,28 @@ export async function approveOverride(
   checkId: string,
   source: CheckSource
 ): Promise<LogEntry> {
-  const log = await readLog();
-  const check = log.find((e) => e.id === checkId && e.kind === "check");
-  if (!check) {
-    throw new GuardrailError(
-      "bad_input",
-      "That check isn't in the activity log any more, so it can't be approved."
-    );
-  }
-  if (check.decision === "ALLOW") {
-    throw new GuardrailError("bad_input", "This purchase was already allowed.");
-  }
-  const existing = log.find((e) => e.kind === "override" && e.override_of === checkId);
-  if (existing) return existing;
-  return appendLog({
-    ...check,
-    kind: "override",
-    source,
-    override_of: checkId,
-    latency_ms: null,
+  return exclusive(logPath(), async () => {
+    const log = await readLog();
+    const check = log.find((e) => e.id === checkId && e.kind === "check");
+    if (!check) {
+      throw new GuardrailError(
+        "bad_input",
+        "That check isn't in the activity log any more, so it can't be approved."
+      );
+    }
+    if (check.decision === "ALLOW") {
+      throw new GuardrailError("bad_input", "This purchase was already allowed.");
+    }
+    const existing = log.find((e) => e.kind === "override" && e.override_of === checkId);
+    if (existing) return existing;
+    const full = newEntry({
+      ...check,
+      kind: "override",
+      source,
+      override_of: checkId,
+      latency_ms: null,
+    });
+    await appendUnlocked(full);
+    return full;
   });
 }

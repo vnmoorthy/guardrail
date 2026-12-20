@@ -25,3 +25,23 @@ describe("trimForLlm", () => {
     expect(text).toContain("Early termination fee applies if you cancel.");
   });
 });
+
+describe("htmlToReadableText keeps fine print", () => {
+  it("keeps footers and asides inside main/article but drops the site footer", () => {
+    const html = `<body><header>Site menu</header><main><h1>Plans</h1><p>$22.99/mo</p>
+      <aside>Annual plan; early termination fee applies.</aside>
+      <footer>*Renews automatically at $29.99/mo.</footer></main><footer>© Acme 2026 Privacy</footer></body>`;
+    const text = htmlToReadableText(html);
+    expect(text).toContain("early termination fee applies");
+    expect(text).toContain("*Renews automatically at $29.99/mo.");
+    expect(text).not.toContain("Privacy");
+    expect(text).not.toContain("Site menu");
+  });
+  it("keeps aria-hidden text only when it carries terms", () => {
+    const html = `<main><p>Plan $9</p><div aria-hidden="true">Open menu</div>
+      <div aria-hidden="true">Cancel anytime. Billed monthly at $9.</div></main>`;
+    const text = htmlToReadableText(html);
+    expect(text).toContain("Billed monthly at $9.");
+    expect(text).not.toContain("Open menu");
+  });
+});

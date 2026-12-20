@@ -1,10 +1,19 @@
 import { ensureEnv } from "./env";
 import { GuardrailError, isGuardrailError } from "./errors";
 import { fetchPage, htmlToReadableText, trimForLlm } from "./extract";
+import { normaliseExtraction, verifyEvidence } from "./evidence";
 import { extractTerms } from "./llm";
 import { computeCosts, evaluate } from "./rules-engine";
 import { appendLog, loadRules } from "./store";
-import type { CheckRequest, CheckResult, CheckSource } from "./types";
+import type {
+  CheckRequest,
+  CheckResult,
+  CheckSource,
+  Decision,
+  Extraction,
+  Reason,
+  Rules,
+} from "./types";
 
 function hostOf(url?: string): string | undefined {
   if (!url) return undefined;
@@ -46,12 +55,15 @@ export async function runCheck(
   }
 
   const { text, trimmed } = trimForLlm(pageText);
-  const { extraction, model, latency_ms: llmMs } = await extractTerms(text, req.intent);
-  const savedRules = await loadRules();
-  const rules = req.rules ? { ...savedRules, ...req.rules } : savedRules;
-  const { decision, reasons } = evaluate(extraction, rules, {
-    max_price_usd: req.max_price_usd,
-  });
+  const llm = await extractTerms(text, req.intent);
+  const { model, latency_ms: llmMs } = llm;
+  const rules = await loadRules();
+  const { extraction, decision, reasons } = applyEvidenceCheck(
+    normaliseExtraction(llm.extraction),
+    pageText,
+    rules,
+    req.max_price_usd
+  );
   const costs = computeCosts(extraction);
   const latency_ms = Date.now() - start;
   const site = hostOf(req.url);
@@ -100,4 +112,54 @@ export async function runCheck(
     trial_days: extraction.trial_days.value,
     text_trimmed: trimmed,
   };
+}
+
+/**
+ * Evaluate the rules, then hold the model to its evidence: a reason whose
+ * quote is not on the page loses the quote and is flagged, and a price we
+ * cannot find on the page can never produce ALLOW.
+ */
+export function applyEvidenceCheck(
+  ex: Extraction,
+  pageText: string,
+  rules: Rules,
+  maxPriceUsd?: number
+): { extraction: Extraction; decision: Decision; reasons: Reason[] } {
+  const { unverified, unverifiedFields } = verifyEvidence(ex, pageText);
+  const evaluated = evaluate(ex, rules, { max_price_usd: maxPriceUsd });
+  let decision = evaluated.decision;
+  const reasons: Reason[] = evaluated.reasons.map((r) =>
+    r.evidence && unverified.has(r.evidence)
+      ? { ...r, evidence: null, evidence_unverified: true as const }
+      : r
+  );
+  const priceUnverified =
+    unverifiedFields.has("price_today") ||
+    (ex.price_today.value === null && unverifiedFields.has("recurring_price"));
+  if (priceUnverified) {
+    reasons.push({
+      rule: "evidence",
+      severity: "ask",
+      message:
+        "Guardrail couldn't find the quoted price on the page, so it can't confirm what you'll pay. Check the total yourself.",
+      evidence: null,
+      evidence_unverified: true,
+    });
+    if (decision === "ALLOW") decision = "ASK";
+  }
+  const strip = <T extends { value: unknown; quote: string | null }>(f: T): T =>
+    f.quote && unverified.has(f.quote) ? { ...f, quote: null } : f;
+  const extraction: Extraction = {
+    ...ex,
+    price_today: strip(ex.price_today),
+    recurring_price: strip(ex.recurring_price),
+    billing_period: strip(ex.billing_period),
+    trial_converts_on_or_after: strip(ex.trial_converts_on_or_after),
+    trial_days: strip(ex.trial_days),
+    commitment_months: strip(ex.commitment_months),
+    early_termination_fee: strip(ex.early_termination_fee),
+    cancel_method: strip(ex.cancel_method),
+    auto_renew: strip(ex.auto_renew),
+  };
+  return { extraction, decision, reasons };
 }

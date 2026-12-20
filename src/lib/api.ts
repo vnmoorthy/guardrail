@@ -18,3 +18,38 @@ export function describeIssues(
   const where = i.path.map(String).join(".");
   return where ? `${where}: ${i.message}` : i.message;
 }
+
+/**
+ * Cross-site request guard for every mutating route. Without it, any website
+ * open in the user's browser could POST to http://localhost:3000 as a
+ * "simple" request (spending Fireworks credits, resetting rules). Requests
+ * must come from the app itself, the Guardrail extension, or a non-browser
+ * client (no Origin header: curl, scripts). Routes with a body must also send
+ * JSON, which forces a CORS preflight that a foreign site cannot pass.
+ */
+export function assertTrustedRequest(request: Request, opts: { json?: boolean } = {}): void {
+  const origin = request.headers.get("origin");
+  if (origin && origin !== "null" && !origin.startsWith("chrome-extension://")) {
+    let originHost = "";
+    try {
+      originHost = new URL(origin).host;
+    } catch {
+      /* malformed Origin: refused below */
+    }
+    const host = request.headers.get("x-forwarded-host") ?? request.headers.get("host");
+    if (!originHost || originHost !== host) {
+      throw new GuardrailError(
+        "forbidden",
+        "Requests from other websites aren't allowed. Use the Guardrail app, extension or MCP server."
+      );
+    }
+  } else if (origin === "null") {
+    throw new GuardrailError("forbidden", "Requests from sandboxed pages aren't allowed.");
+  }
+  if (opts.json) {
+    const type = request.headers.get("content-type") ?? "";
+    if (!/^application\/json\b/i.test(type.trim())) {
+      throw new GuardrailError("bad_input", "Send the request body as JSON (content-type: application/json).");
+    }
+  }
+}

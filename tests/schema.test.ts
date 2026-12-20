@@ -51,8 +51,12 @@ describe("CheckRequestSchema", () => {
     expect(CheckRequestSchema.safeParse({ url: "not a url" }).success).toBe(false);
     expect(CheckRequestSchema.safeParse({ pageText: "   " }).success).toBe(false);
   });
-  it("accepts text with a source and partial rule overrides", () => {
-    const r = CheckRequestSchema.safeParse({ pageText: "Plan $5/mo", source: "extension", rules: { monthly_budget_usd: 20 } });
+  it("accepts text with a source", () => {
+    const r = CheckRequestSchema.safeParse({ pageText: "Plan $5/mo", source: "extension" });
     expect(r.success).toBe(true);
+  });
+  it("never carries caller-supplied rules into a check", () => {
+    const r = CheckRequestSchema.safeParse({ pageText: "Plan $5/mo", rules: { monthly_budget_usd: 100000 } });
+    expect(r.success && "rules" in r.data).toBe(false);
   });
 });

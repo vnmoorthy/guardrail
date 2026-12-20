@@ -79,6 +79,8 @@ export type Reason = {
   severity: Severity;
   message: string;
   evidence: string | null;
+  /** Set when the model's quote for this reason could not be found on the page. */
+  evidence_unverified?: true;
 };
 
 export type Decision = "ALLOW" | "ASK" | "BLOCK";
@@ -121,8 +123,6 @@ export const CheckRequestSchema = z
     url: z.string().trim().url().max(2048).optional(),
     pageText: z.string().trim().min(1).max(MAX_PAGE_TEXT_CHARS).optional(),
     intent: z.string().trim().max(500).optional(),
-    /** Per-check override rules; merged over the saved defaults. */
-    rules: RulesSchema.partial().optional(),
     max_price_usd: z.number().positive().optional(),
     source: CheckSource.optional(),
   })

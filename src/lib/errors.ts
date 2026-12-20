@@ -6,13 +6,17 @@ export type GuardrailErrorCode =
   | "bad_input"
   | "fetch_failed"
   | "key_missing"
-  | "llm_failed";
+  | "llm_failed"
+  | "forbidden"
+  | "busy";
 
 const STATUS: Record<GuardrailErrorCode, number> = {
   bad_input: 400,
   fetch_failed: 424,
   key_missing: 503,
   llm_failed: 502,
+  forbidden: 403,
+  busy: 503,
 };
 
 export class GuardrailError extends Error {

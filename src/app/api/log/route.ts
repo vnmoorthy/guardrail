@@ -1,3 +1,4 @@
+import { assertTrustedRequest } from "@/lib/api";
 import { errorResponse } from "@/lib/errors";
 import { clearLog, readLog } from "@/lib/store";
 
@@ -9,8 +10,9 @@ export async function GET() {
   return Response.json({ entries: log.reverse() });
 }
 
-export async function DELETE() {
+export async function DELETE(request: Request) {
   try {
+    assertTrustedRequest(request);
     await clearLog();
     return Response.json({ ok: true });
   } catch (err) {

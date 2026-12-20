@@ -39,8 +39,8 @@ Rules:
 - trial_days: the trial length in days if stated, else null.
 - commitment_months: minimum commitment. A monthly plan you can cancel anytime = 1. "Annual plan, billed monthly" or "12-month commitment" = 12. Prepaid annual = 12.
 - early_termination_fee: any fee for cancelling early — a number if stated ("$59.99") or the text if partial ("50% of remaining dues"). null if none.
-- cancel_method: how you cancel. "self_serve" if there is an account/settings button or "cancel online", "phone" if phone-only, etc.
-- pre_ticked_addons: add-ons that are selected by default at checkout (look for "selected", default-checked bundles, "includes X").
+- cancel_method: how you cancel. "self_serve" if the page mentions cancelling online, in your account or settings. Use "phone" or "mail" ONLY when the page says that is the only way to cancel; a phone number offered as one option ("Purchase or cancel by phone: 800-...") is not phone-only — use null if the page doesn't say how to cancel.
+- pre_ticked_addons: ONLY add-ons the page text shows are already selected, checked or included in the price by default (e.g. "[checked]", "selected", "added to your order", "included"). An optional offer the user must choose ("Add a 7-day free trial of X", "Add protection for $5") is NOT pre-ticked — leave it out.
 - added_fees: mandatory extra charges on top of the headline price (activation, service, regulatory, taxes excluded, shipping if required, resort fees, "plus $X/mo equipment").
 - auto_renew: true if the plan renews automatically (default for subscriptions and trials).
 - other_catches: anything else a careful buyer would want flagged (limited-time pricing, price increases after year 1, credits that expire, waitlist).
@@ -60,7 +60,8 @@ Respond with a single JSON object with exactly these keys and nothing else (no m
   "added_fees": [{"name": string, "amount": number|null, "quote": string}],
   "other_catches": [{"name": string, "quote": string}]
 }
-recurring_price is the amount charged each billing_period (e.g. 22.99 with "monthly"). price_today is what is charged at checkout today (0 for a free trial).`;
+recurring_price is the amount charged each billing_period: 22.99 with "monthly", 239.88 with "annual". A price shown per month but billed annually ("$499/month, billed annually", "US$22.99/mo, annual, billed monthly") is recurring_price 499 / 22.99 with billing_period "monthly" and commitment_months 12 — never put a per-month price with "annual". price_today is what is charged at checkout today (0 for a free trial). For a one-time purchase, billing_period is "one_time" and recurring_price is null.
+Quotes must be copied exactly from the page text (same words and numbers), short (under 200 characters), and never paraphrased.`;
 
 function stripFences(s: string): string {
   return s

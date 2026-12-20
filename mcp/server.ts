@@ -42,7 +42,11 @@ function formatResult(r: CheckResult): string {
     "",
     ...r.reasons.map((reason) => {
       const tag = `[${reason.severity.toUpperCase()}]`;
-      const evidence = reason.evidence ? `\n    evidence: "${reason.evidence}"` : "";
+      const evidence = reason.evidence
+        ? `\n    evidence: "${reason.evidence}"`
+        : reason.evidence_unverified
+          ? "\n    evidence: (the model's quote was not found on the page — treat with care)"
+          : "";
       return `${tag} ${reason.message}${evidence}`;
     }),
   ];
@@ -166,7 +170,7 @@ server.registerTool(
   {
     title: "Get the user's money rules",
     description:
-      "Returns the user's current Guardrail rules (monthly budget, subscription policy, commitment limit, fee limits, trial reminders).",
+      "Returns the user's current Guardrail rules (spending limit per purchase — monthly_budget_usd, compared with a one-time price or a subscription's monthly cost; subscription policy, commitment limit, fee limits, trial reminders).",
     inputSchema: {},
   },
   async () => ({
@@ -180,7 +184,7 @@ server.registerTool(
     title: "Update one of the user's money rules",
     description:
       "Updates a single rule by name and saves it. Only do this when the user explicitly asks you to change a rule — " +
-      "never to get a purchase past a BLOCK. Names: monthly_budget_usd (number), allow_subscriptions ('allow'|'ask'|'block'), " +
+      "never to get a purchase past a BLOCK. Names: monthly_budget_usd (number: spending limit per purchase, or per month for a subscription), allow_subscriptions ('allow'|'ask'|'block'), " +
       "max_commitment_months (integer), block_if_early_termination_fee (boolean), " +
       "max_added_fees_percent (0–100), require_trial_reminder (boolean).",
     inputSchema: {

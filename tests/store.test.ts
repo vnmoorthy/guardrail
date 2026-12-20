@@ -1,4 +1,5 @@
-import { mkdtempSync } from "fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, utimesSync, writeFileSync } from "fs";
+import { spawn } from "child_process";
 import os from "os";
 import path from "path";
 import { beforeEach, describe, expect, it } from "vitest";
@@ -43,6 +44,16 @@ describe("rules store", () => {
     await expect(updateRule("monthly_budget_usd", -1)).rejects.toThrow(/Invalid value/);
     await expect(updateRule("nonsense", 1)).rejects.toThrow(/Unknown rule/);
   });
+  it("saves user rules in data/rules.json and never rewrites the tracked rules.json", async () => {
+    const home = process.env.GUARDRAIL_HOME!;
+    const defaults = { ...DEFAULT_RULES, monthly_budget_usd: 75 };
+    writeFileSync(path.join(home, "rules.json"), JSON.stringify(defaults));
+    expect(await loadRules()).toEqual(defaults);
+    await updateRule("max_commitment_months", 6);
+    expect(JSON.parse(readFileSync(path.join(home, "rules.json"), "utf8"))).toEqual(defaults);
+    expect(JSON.parse(readFileSync(path.join(home, "data", "rules.json"), "utf8")).max_commitment_months).toBe(6);
+    expect(await resetRules()).toEqual(defaults);
+  });
   it("resets to defaults", async () => {
     await updateRule("allow_subscriptions", "block");
     expect(await resetRules()).toEqual(DEFAULT_RULES);
@@ -61,6 +72,34 @@ describe("activity log", () => {
     await Promise.all(Array.from({ length: 20 }, () => appendLog(entry("ASK"))));
     expect(await readLog()).toHaveLength(20);
   });
+  it("recovers from a stale lock left by a crashed process", async () => {
+    const dir = path.join(process.env.GUARDRAIL_HOME!, "data");
+    mkdirSync(dir, { recursive: true });
+    const lock = path.join(dir, "activity_log.json.lock");
+    writeFileSync(lock, "");
+    const old = new Date(Date.now() - 60_000);
+    utimesSync(lock, old, old);
+    await appendLog(entry("ALLOW"));
+    expect(await readLog()).toHaveLength(1);
+    expect(existsSync(lock)).toBe(false);
+  });
+  it("does not lose entries when two processes write at once", async () => {
+    const script = `import { appendLog } from "./src/lib/store.ts";
+      const e = ${JSON.stringify(entry("ASK"))};
+      await Promise.all(Array.from({ length: 15 }, () => appendLog(e)));`;
+    const run = () =>
+      new Promise<number>((resolve) => {
+        const child = spawn(process.execPath, ["--import", "tsx", "--input-type=module", "-e", script], {
+          cwd: path.resolve(__dirname, ".."),
+          env: { ...process.env },
+          stdio: "inherit",
+        });
+        child.on("exit", (code) => resolve(code ?? 1));
+      });
+    const codes = await Promise.all([run(), run(), Promise.all(Array.from({ length: 15 }, () => appendLog(entry("ASK"))))]);
+    expect(codes.slice(0, 2)).toEqual([0, 0]);
+    expect(await readLog()).toHaveLength(45);
+  }, 30_000);
   it("records an approve-anyway override once, only for ASK/BLOCK checks", async () => {
     const blocked = await appendLog(entry("BLOCK"));
     const o1 = await approveOverride(blocked.id, "extension");
