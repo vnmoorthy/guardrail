@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="color-scheme" content="light dark" />
+    <title>Guardrail settings</title>
+    <link rel="stylesheet" href="styles.css" />
+    <link rel="stylesheet" href="options.css" />
+  </head>
+  <body>
+    <div class="page">
+      <header class="head">
+        <div class="brand">
+          <img src="icons/icon48.png" alt="" />
+          <span class="brand-name">Guardrail</span>
+        </div>
+        <h1>Extension settings</h1>
+        <p class="lede">Guardrail checks checkout and pricing pages against your money rules before you pay. The extension talks to your own Guardrail server.</p>
+      </header>
+
+      <section class="card panel" aria-labelledby="server-h">
+        <h2 id="server-h">Guardrail server</h2>
+        <form id="server-form" class="field" novalidate>
+          <label class="label" for="api-base">Server address</label>
+          <div class="row">
+            <input id="api-base" class="input" type="url" inputmode="url" spellcheck="false" autocomplete="off" placeholder="http://localhost:3000" aria-describedby="api-base-hint api-base-error" />
+            <button id="test" class="btn" type="button">Test connection</button>
+          </div>
+          <p id="api-base-hint" class="hint">Where <code>npm run dev</code> is running. Default: <code>http://localhost:3000</code>. Other addresses ask for Chrome's permission once.</p>
+          <p id="api-base-error" class="error" role="alert" hidden></p>
+          <div id="test-result" aria-live="polite"></div>
+          <div class="row end">
+            <button id="reset" class="btn btn-ghost" type="button">Use default</button>
+            <button id="save" class="btn btn-primary" type="submit">Save</button>
+          </div>
+        </form>
+      </section>
+
+      <section class="card panel" aria-labelledby="pill-h">
+        <h2 id="pill-h">On-page reminder</h2>
+        <label class="toggle">
+          <input id="show-pill" type="checkbox" role="switch" />
+          <span class="track" aria-hidden="true"><span class="thumb"></span></span>
+          <span>
+            <span class="label">Show “Guardrail: check before you pay” on checkout pages</span>
+            <span class="hint block">A small button in the corner of pages whose address and text look like a checkout, pricing or subscribe page. It reads nothing until you click it.</span>
+          </span>
+        </label>
+      </section>
+
+      <section class="card panel" aria-labelledby="links-h">
+        <h2 id="links-h">Your rules and activity</h2>
+        <p class="hint">Rules and the activity log live in the Guardrail web app, so the extension, the web app and AI agents (MCP) all follow the same rules.</p>
+        <div class="row">
+          <button id="open-rules" class="btn" type="button">Edit your rules</button>
+          <button id="open-activity" class="btn" type="button">Activity log</button>
+          <button id="open-home" class="btn btn-ghost" type="button">Open Guardrail</button>
+        </div>
+      </section>
+
+      <section class="card panel" aria-labelledby="privacy-h">
+        <h2 id="privacy-h">Privacy</h2>
+        <ul class="facts">
+          <li>The page is read only when you press <strong>Check this page</strong> (or the on-page button).</li>
+          <li>Its text goes to your Guardrail server, which asks a Fireworks-hosted model to pull out the terms. The page text isn't stored. The activity log keeps the page address, what you said you're buying, the prices, the verdict and its top reason.</li>
+          <li>Guardrail gives guidance, not financial or legal advice, and can misread pages.</li>
+        </ul>
+      </section>
+
+      <p class="foot">Guardrail <span id="version"></span></p>
+    </div>
+    <div id="toast-slot" aria-live="polite"></div>
+    <script src="shared.js"></script>
+    <script src="options.js"></script>
+  </body>
+</html>
