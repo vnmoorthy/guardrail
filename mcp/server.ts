@@ -6,57 +6,72 @@
  * Desktop). Agents call check_purchase before completing any purchase;
  * Guardrail answers ALLOW / ASK ME / BLOCK with evidence-backed reasons.
  */
+import path from "path";
+import { fileURLToPath } from "url";
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
 import { z } from "zod";
 import { runCheck } from "../src/lib/check";
 import { ensureEnv } from "../src/lib/env";
-import {
-  loadRules,
-  readPurchaseLog,
-  updateRule,
-} from "../src/lib/store";
+import { RULE_NAMES, loadRules, readLog, updateRule } from "../src/lib/store";
 import type { CheckResult } from "../src/lib/types";
+import { GUARDRAIL_VERSION } from "../src/lib/version";
 
+// Share rules.json, data/ and .env.local with the web app, whatever working
+// directory the agent launches us from. (Store paths are resolved lazily.)
+process.env.GUARDRAIL_HOME ??= path.resolve(
+  path.dirname(fileURLToPath(import.meta.url)),
+  ".."
+);
 ensureEnv();
 
-const server = new McpServer({
-  name: "guardrail",
-  version: "0.1.0",
-});
+const server = new McpServer({ name: "guardrail", version: GUARDRAIL_VERSION });
+
+const STOP_INSTRUCTION =
+  "Call this BEFORE completing any purchase, subscription or booking. " +
+  "If the decision is ASK or BLOCK, stop and show the user the reasons — do not proceed.";
+
+const money = (n: number | null) => (n === null ? "—" : `$${n.toFixed(2)}`);
 
 function formatResult(r: CheckResult): string {
-  const verdict =
-    r.decision === "ASK" ? "ASK ME" : r.decision;
+  const verdict = r.decision === "ASK" ? "ASK ME" : r.decision;
+  const c = r.costs;
   const lines: string[] = [
-    `DECISION: ${verdict} (${r.latency_ms} ms)`,
+    `DECISION: ${verdict}${r.site ? ` — ${r.site}` : ""} (${r.latency_ms} ms, model ${r.model})`,
+    `Costs: due today ${money(c.due_today)} · recurring ${money(c.recurring)}${c.billing_period ? ` ${c.billing_period}` : ""} · est. first year ${money(c.first_year_total)}`,
     "",
     ...r.reasons.map((reason) => {
-      const tag =
-        reason.severity === "block"
-          ? "[BLOCK]"
-          : reason.severity === "ask"
-            ? "[ASK]"
-            : "[INFO]";
+      const tag = `[${reason.severity.toUpperCase()}]`;
       const evidence = reason.evidence ? `\n    evidence: "${reason.evidence}"` : "";
       return `${tag} ${reason.message}${evidence}`;
     }),
   ];
-  if (r.decision === "ALLOW") {
-    lines.push("", "Cleared under the user's rules.");
-  } else {
-    lines.push(
-      "",
-      "STOP: do not complete this purchase. Show the user the reasons above and let them decide."
-    );
-  }
+  if (r.reasons.length === 0) lines.push("No catches found.");
+  lines.push(
+    "",
+    r.decision === "ALLOW"
+      ? "Cleared under the user's rules. You may proceed."
+      : "STOP: do not complete this purchase. Show the user the reasons above and let them decide."
+  );
   if (r.trial_days) {
     lines.push(
       "",
-      `NOTE: free trial — set a reminder ${Math.max(1, r.trial_days - 2)} days before it converts to paid.`
+      `NOTE: ${r.trial_days}-day free trial — tell the user to set a reminder before it converts to paid (the Guardrail web app can download one as a calendar file).`
     );
   }
   return lines.join("\n");
+}
+
+function failure(err: unknown) {
+  return {
+    content: [
+      {
+        type: "text" as const,
+        text: `Check failed: ${err instanceof Error ? err.message : String(err)}\nGuardrail could not verify this purchase, so do not proceed. Tell the user why.`,
+      },
+    ],
+    isError: true,
+  };
 }
 
 server.registerTool(
@@ -64,38 +79,85 @@ server.registerTool(
   {
     title: "Check a purchase against the user's money rules",
     description:
-      "Call this BEFORE completing any purchase, subscription or booking on the user's behalf. " +
-      "Give it the checkout/pricing page URL. Guardrail reads the real terms (price, trial, commitment, " +
-      "early-termination fee, add-on fees) with verbatim evidence, compares them to the user's rules, " +
-      "and returns ALLOW / ASK ME / BLOCK with reasons. If the decision is ASK or BLOCK, stop and show " +
-      "the user the reasons — do not proceed with the purchase.",
+      `${STOP_INSTRUCTION} Give it the checkout or pricing page URL (or the visible page text if the page ` +
+      "needs a login or JavaScript). Guardrail reads the real terms (price, trial, commitment, early-termination " +
+      "fee, added fees, pre-ticked add-ons) with verbatim evidence, compares them to the user's rules, and returns " +
+      "ALLOW / ASK ME / BLOCK with reasons and costs.",
     inputSchema: {
-      url: z.string().url().describe("URL of the checkout or pricing page"),
-      intent: z
+      url: z.string().url().optional().describe("URL of the checkout or pricing page"),
+      page_text: z
         .string()
         .optional()
+        .describe("Visible text of the page, if you already have it or the URL can't be fetched"),
+      intent: z
+        .string()
         .describe("What the user asked for, e.g. 'buy the cheapest Photoshop plan'"),
       max_price_usd: z
         .number()
+        .positive()
         .optional()
-        .describe("Optional price cap for this one purchase"),
+        .describe("Optional price cap for this one purchase (charged today)"),
     },
   },
-  async ({ url, intent, max_price_usd }) => {
+  async ({ url, page_text, intent, max_price_usd }) => {
+    if (!url && !page_text) return failure(new Error("Provide url or page_text."));
     try {
-      const result = await runCheck({ url, intent }, { max_price_usd });
+      const result = await runCheck(
+        { url, pageText: page_text, intent, max_price_usd },
+        { source: "mcp" }
+      );
       return { content: [{ type: "text", text: formatResult(result) }] };
     } catch (err) {
-      return {
-        content: [
-          {
-            type: "text",
-            text: `Check failed: ${err instanceof Error ? err.message : String(err)}. Tell the user Guardrail could not read this page; do not proceed with the purchase.`,
-          },
-        ],
-        isError: true,
-      };
+      return failure(err);
     }
+  }
+);
+
+const RANK = { ALLOW: 0, ASK: 1, BLOCK: 2 } as const;
+
+server.registerTool(
+  "compare_options",
+  {
+    title: "Compare purchase options and recommend the best one",
+    description:
+      `${STOP_INSTRUCTION} Use this when there are several candidate plans or sellers (2–5 page URLs). ` +
+      "Guardrail checks each one and recommends the cheapest option that passes the user's rules. " +
+      "If no option is ALLOW, recommend nothing and ask the user.",
+    inputSchema: {
+      urls: z.array(z.string().url()).min(2).max(5).describe("Pricing/checkout page URLs to compare"),
+      intent: z.string().describe("What the user asked for"),
+    },
+  },
+  async ({ urls, intent }) => {
+    const settled = await Promise.allSettled(
+      urls.map((url) => runCheck({ url, intent }, { source: "mcp" }))
+    );
+    const ok: CheckResult[] = [];
+    const lines: string[] = [];
+    settled.forEach((s, i) => {
+      if (s.status === "fulfilled") {
+        ok.push(s.value);
+      } else {
+        const why = s.reason instanceof Error ? s.reason.message : String(s.reason);
+        lines.push(`✗ ${urls[i]} — could not check: ${why}`);
+      }
+    });
+    const cost = (r: CheckResult) => r.costs.first_year_total ?? r.costs.due_today ?? Infinity;
+    ok.sort((a, b) => RANK[a.decision] - RANK[b.decision] || cost(a) - cost(b));
+    for (const r of ok) {
+      const top = r.reasons.find((x) => x.severity !== "info");
+      lines.push(
+        `${r.decision === "ASK" ? "ASK ME" : r.decision} — ${r.url} — est. first year ${money(r.costs.first_year_total)}${top ? ` — ${top.message}` : ""}`
+      );
+    }
+    const best = ok.find((r) => r.decision === "ALLOW");
+    lines.push(
+      "",
+      best
+        ? `RECOMMENDATION: ${best.url} (the cheapest option that passes the user's rules).`
+        : "RECOMMENDATION: none of these pass the user's rules. Stop and show the user the options above."
+    );
+    return { content: [{ type: "text", text: lines.join("\n") }] };
   }
 );
 
@@ -104,13 +166,12 @@ server.registerTool(
   {
     title: "Get the user's money rules",
     description:
-      "Returns the user's current Guardrail rules (budget, subscription policy, commitment limit, fee limits).",
+      "Returns the user's current Guardrail rules (monthly budget, subscription policy, commitment limit, fee limits, trial reminders).",
     inputSchema: {},
   },
-  async () => {
-    const rules = await loadRules();
-    return { content: [{ type: "text", text: JSON.stringify(rules, null, 2) }] };
-  }
+  async () => ({
+    content: [{ type: "text", text: JSON.stringify(await loadRules(), null, 2) }],
+  })
 );
 
 server.registerTool(
@@ -118,24 +179,20 @@ server.registerTool(
   {
     title: "Update one of the user's money rules",
     description:
-      "Updates a single rule by name and saves it. Only do this when the user clearly asks. " +
-      "Names: monthly_budget_usd (number), allow_subscriptions ('allow'|'ask'|'block'), " +
-      "max_commitment_months (number), block_if_early_termination_fee (boolean), " +
-      "max_added_fees_percent (number), require_trial_reminder (boolean).",
+      "Updates a single rule by name and saves it. Only do this when the user explicitly asks you to change a rule — " +
+      "never to get a purchase past a BLOCK. Names: monthly_budget_usd (number), allow_subscriptions ('allow'|'ask'|'block'), " +
+      "max_commitment_months (integer), block_if_early_termination_fee (boolean), " +
+      "max_added_fees_percent (0–100), require_trial_reminder (boolean).",
     inputSchema: {
-      name: z.string().describe("Rule name, e.g. 'monthly_budget_usd'"),
-      value: z
-        .union([z.number(), z.string(), z.boolean()])
-        .describe("New value for the rule"),
+      name: z.enum(RULE_NAMES as [string, ...string[]]).describe("Rule name"),
+      value: z.union([z.number(), z.string(), z.boolean()]).describe("New value for the rule"),
     },
   },
   async ({ name, value }) => {
     try {
       const rules = await updateRule(name, value);
       return {
-        content: [
-          { type: "text", text: `Updated ${name}. Rules now:\n${JSON.stringify(rules, null, 2)}` },
-        ],
+        content: [{ type: "text", text: `Updated ${name}. Rules now:\n${JSON.stringify(rules, null, 2)}` }],
       };
     } catch (err) {
       return {
@@ -156,19 +213,26 @@ server.registerTool(
   {
     title: "Show recent Guardrail checks",
     description:
-      "Returns the recent purchase checks (decision, price, url) — no page content is ever stored.",
+      "Returns the 25 most recent purchase checks and approvals from every surface (web, extension, agents). No page content is stored.",
     inputSchema: {},
   },
   async () => {
-    const log = await readPurchaseLog();
+    const log = (await readLog()).slice(-25).reverse();
     const text =
       log.length === 0
         ? "No purchases checked yet."
         : log
-            .slice(-25)
-            .map(
-              (e) =>
-                `${e.timestamp} ${e.decision} ${e.price_today !== null && e.price_today !== undefined ? `$${e.price_today}` : ""} ${e.url ?? ""}`
+            .map((e) =>
+              [
+                e.timestamp,
+                e.kind === "override" ? `APPROVED ANYWAY (was ${e.decision})` : e.decision,
+                e.source,
+                e.site ?? "pasted text",
+                e.price_today !== null ? `$${e.price_today}` : "",
+                e.intent ? `"${e.intent}"` : "",
+              ]
+                .filter(Boolean)
+                .join(" · ")
             )
             .join("\n");
     return { content: [{ type: "text", text }] };
@@ -176,11 +240,10 @@ server.registerTool(
 );
 
 async function main() {
-  const transport = new StdioServerTransport();
-  await server.connect(transport);
+  await server.connect(new StdioServerTransport());
 }
 
 main().catch((err) => {
-  console.error("Guardrail MCP server failed:", err);
+  console.error("Guardrail MCP server failed:", err instanceof Error ? err.message : err);
   process.exit(1);
 });

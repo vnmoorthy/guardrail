@@ -1,27 +1,26 @@
 /**
  * npm run demo — run Guardrail over the three saved example snapshots and
- * print the verdicts. Uses snapshots so the demo never depends on a live
+ * print a verdict table. Uses snapshots so the demo never depends on a live
  * site, but exercises the exact same path as the API: LLM extraction with
- * evidence quotes, then the deterministic rules engine.
+ * evidence quotes, then the deterministic rules engine. Demo checks are not
+ * written to the activity log.
  */
 import { promises as fs } from "fs";
 import path from "path";
 import { runCheck } from "../src/lib/check";
+import { ensureEnv } from "../src/lib/env";
+import { isKeyConfigured } from "../src/lib/llm";
+import type { CheckResult } from "../src/lib/types";
 
 const EXAMPLES_DIR = path.join(process.cwd(), "examples");
 
-const EXPECTED: Record<string, string> = {
-  "01-adobe-creative-cloud.txt": "BLOCK",
-  "02-free-trial-audible.txt": "ASK",
-  "03-one-time-purchase-pragprog.txt": "ALLOW",
-};
+const EXAMPLES: { file: string; intent: string; expected: CheckResult["decision"] }[] = [
+  { file: "01-adobe-creative-cloud.txt", intent: "buy me the cheapest Photoshop plan", expected: "BLOCK" },
+  { file: "02-free-trial-audible.txt", intent: "sign up for Audible to listen to audiobooks", expected: "ASK" },
+  { file: "03-one-time-purchase-pragprog.txt", intent: "buy the Pragmatic Programmer ebook", expected: "ALLOW" },
+];
 
-const INTENTS: Record<string, string> = {
-  "01-adobe-creative-cloud.txt": "buy me the cheapest Photoshop plan",
-  "02-free-trial-audible.txt": "sign up for Audible to listen to audiobooks",
-  "03-one-time-purchase-pragprog.txt": "buy the Pragmatic Programmer ebook",
-};
-
+/** Snapshot files start with "# key: value" metadata lines; the rest is page text. */
 function stripHeader(text: string): string {
   return text
     .split("\n")
@@ -30,40 +29,57 @@ function stripHeader(text: string): string {
     .trim();
 }
 
-async function main() {
-  const files = Object.keys(EXPECTED);
-  let passed = 0;
-  let failed = 0;
+function cell(s: string, width: number): string {
+  const clean = s.replace(/\s+/g, " ");
+  return clean.length > width ? clean.slice(0, width - 1) + "…" : clean.padEnd(width);
+}
 
-  for (const file of files) {
-    const raw = await fs.readFile(path.join(EXAMPLES_DIR, file), "utf8");
-    const pageText = stripHeader(raw);
-    process.stdout.write(`\n=== ${file} ===\n`);
+async function main() {
+  ensureEnv();
+  if (!isKeyConfigured()) {
+    console.error(
+      "FIREWORKS_API_KEY is not set. Add it to .env.local (see .env.example), then run npm run demo again."
+    );
+    process.exit(2);
+  }
+
+  const rows: string[][] = [];
+  let failed = 0;
+  for (const ex of EXAMPLES) {
+    const pageText = stripHeader(await fs.readFile(path.join(EXAMPLES_DIR, ex.file), "utf8"));
+    process.stdout.write(`Checking ${ex.file}…\n`);
     try {
-      const result = await runCheck(
-        { pageText, intent: INTENTS[file] },
-        { log: false }
-      );
-      for (const r of result.reasons.slice(0, 6)) {
-        console.log(
-          `  [${r.severity.toUpperCase().padEnd(4)}] ${r.message}${r.evidence ? `\n         evidence: "${r.evidence}"` : ""}`
-        );
-      }
-      const expected = EXPECTED[file];
-      const ok = result.decision === expected;
-      console.log(
-        `  DECISION: ${result.decision} (${result.latency_ms} ms) — expected ${expected} — ${ok ? "PASS" : "FAIL"}`
-      );
-      ok ? passed++ : failed++;
+      const r = await runCheck({ pageText, intent: ex.intent }, { log: false, source: "demo" });
+      const top =
+        r.reasons.find((x) => x.severity === "block") ??
+        r.reasons.find((x) => x.severity === "ask");
+      const within = `Within your rules: $${r.costs.due_today ?? 0} today${
+        r.costs.recurring !== null
+          ? `, then $${r.costs.recurring} ${r.costs.billing_period ?? "recurring"}`
+          : ", one-time"
+      }`;
+      const ok = r.decision === ex.expected;
+      if (!ok) failed++;
+      rows.push([
+        ex.file.replace(/\.txt$/, ""),
+        `${r.decision === "ASK" ? "ASK ME" : r.decision}${ok ? "" : ` (expected ${ex.expected})`}`,
+        top?.message ?? within,
+        `${r.latency_ms} ms`,
+        ok ? "PASS" : "FAIL",
+      ]);
     } catch (err) {
       failed++;
-      console.log(`  ERROR: ${err instanceof Error ? err.message : err}`);
+      rows.push([ex.file.replace(/\.txt$/, ""), "ERROR", err instanceof Error ? err.message : String(err), "—", "FAIL"]);
     }
   }
 
-  console.log(
-    `\n${passed}/${passed + failed} examples produced the expected verdict.`
-  );
+  const widths = [34, 22, 70, 9, 4];
+  const header = ["Example", "Decision", "Top reason", "Latency", ""];
+  const line = (r: string[]) => r.map((c, i) => cell(c, widths[i])).join("  ");
+  console.log("\n" + line(header));
+  console.log(widths.map((w) => "─".repeat(w)).join("  "));
+  for (const r of rows) console.log(line(r));
+  console.log(`\n${EXAMPLES.length - failed}/${EXAMPLES.length} examples produced the expected verdict.`);
   process.exit(failed === 0 ? 0 : 1);
 }
 

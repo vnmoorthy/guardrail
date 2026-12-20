@@ -1,11 +1,33 @@
-import {
-  ExtractionSchema,
-  type Extraction,
-} from "./types";
+import { GuardrailError } from "./errors";
+import { ExtractionSchema, type Extraction } from "./types";
 
 const FIREWORKS_URL = "https://api.fireworks.ai/inference/v1/chat/completions";
-export const FIREWORKS_MODEL =
-  process.env.FIREWORKS_MODEL ?? "glm-5p3-flash-ultrafast";
+export const LLM_TIMEOUT_MS = 25_000;
+
+/**
+ * Fireworks model for term extraction. Default: GLM 5.3 Flash Ultra-fast
+ * (picked from `nexus model list`, "FAST ROUTERS"). Short IDs are expanded to
+ * the full Fireworks router path.
+ */
+export function resolveModel(id = process.env.FIREWORKS_MODEL): string {
+  const raw = (id ?? "").trim() || "glm-5p3-flash-ultrafast";
+  return raw.includes("/") ? raw : `accounts/fireworks/routers/${raw}`;
+}
+
+/**
+ * Reasoning effort sent to Fireworks ("low" by default: extraction is reading,
+ * not puzzling, and low effort cuts latency several-fold). Set
+ * FIREWORKS_REASONING_EFFORT to "" for models that don't accept the field.
+ */
+function reasoningEffort(): string | undefined {
+  const v = process.env.FIREWORKS_REASONING_EFFORT;
+  if (v === undefined) return "low";
+  return v.trim() || undefined;
+}
+
+export function isKeyConfigured(): boolean {
+  return (process.env.FIREWORKS_API_KEY ?? "").trim().length > 0;
+}
 
 const SYSTEM_PROMPT = `You extract the real commercial terms from purchase, pricing and checkout pages.
 
@@ -23,7 +45,22 @@ Rules:
 - auto_renew: true if the plan renews automatically (default for subscriptions and trials).
 - other_catches: anything else a careful buyer would want flagged (limited-time pricing, price increases after year 1, credits that expire, waitlist).
 
-Respond with a single JSON object and nothing else. No markdown fences.`;
+Respond with a single JSON object with exactly these keys and nothing else (no markdown fences):
+{
+  "price_today": {"value": number|null, "quote": string|null},
+  "recurring_price": {"value": number|null, "quote": string|null},
+  "billing_period": {"value": "one_time"|"monthly"|"quarterly"|"semiannual"|"annual"|"other"|null, "quote": string|null},
+  "trial_converts_on_or_after": {"value": string|null, "quote": string|null},
+  "trial_days": {"value": integer|null, "quote": string|null},
+  "commitment_months": {"value": integer|null, "quote": string|null},
+  "early_termination_fee": {"value": number|string|null, "quote": string|null},
+  "cancel_method": {"value": "self_serve"|"email"|"chat"|"phone"|"mail"|"other"|null, "quote": string|null},
+  "auto_renew": {"value": boolean|null, "quote": string|null},
+  "pre_ticked_addons": [{"name": string, "price_impact": string|null, "quote": string}],
+  "added_fees": [{"name": string, "amount": number|null, "quote": string}],
+  "other_catches": [{"name": string, "quote": string}]
+}
+recurring_price is the amount charged each billing_period (e.g. 22.99 with "monthly"). price_today is what is charged at checkout today (0 for a free trial).`;
 
 function stripFences(s: string): string {
   return s
@@ -33,76 +70,123 @@ function stripFences(s: string): string {
     .trim();
 }
 
-async function callOnce(pageText: string, intent?: string): Promise<Extraction> {
-  const apiKey = process.env.FIREWORKS_API_KEY;
-  if (!apiKey) {
-    throw new Error(
-      "FIREWORKS_API_KEY is not set. Add it to guardrail/.env.local and restart."
-    );
-  }
+/** Errors worth one retry: timeouts, 429/5xx, malformed or invalid JSON. */
+class RetryableError extends Error {}
+
+async function callOnce(
+  pageText: string,
+  intent: string | undefined,
+  model: string
+): Promise<Extraction> {
+  const apiKey = (process.env.FIREWORKS_API_KEY ?? "").trim();
   const userContent = intent
     ? `The user's intent: ${intent}\n\nPage text:\n${pageText}`
     : `Page text:\n${pageText}`;
 
-  const res = await fetch(FIREWORKS_URL, {
-    method: "POST",
-    headers: {
-      "content-type": "application/json",
-      authorization: `Bearer ${apiKey}`,
-    },
-    body: JSON.stringify({
-      model: FIREWORKS_MODEL,
-      temperature: 0,
-      max_tokens: 1400,
-      messages: [
-        { role: "system", content: SYSTEM_PROMPT },
-        { role: "user", content: userContent },
-      ],
-      response_format: { type: "json_object" },
-    }),
-    signal: AbortSignal.timeout(30_000),
-  });
-  if (!res.ok) {
-    const body = await res.text().catch(() => "");
-    throw new Error(`Fireworks API error ${res.status}: ${body.slice(0, 300)}`);
+  let res: Response;
+  try {
+    res = await fetch(FIREWORKS_URL, {
+      method: "POST",
+      headers: {
+        "content-type": "application/json",
+        authorization: `Bearer ${apiKey}`,
+      },
+      body: JSON.stringify({
+        model,
+        temperature: 0,
+        // GLM 5.3 is thinking-only: reasoning tokens count against max_tokens,
+        // so keep reasoning short and leave generous room for the JSON.
+        max_tokens: 4000,
+        ...(reasoningEffort() ? { reasoning_effort: reasoningEffort() } : {}),
+        messages: [
+          { role: "system", content: SYSTEM_PROMPT },
+          { role: "user", content: userContent },
+        ],
+        response_format: { type: "json_object" },
+      }),
+      signal: AbortSignal.timeout(LLM_TIMEOUT_MS),
+    });
+  } catch (err) {
+    const timedOut =
+      err instanceof Error && (err.name === "TimeoutError" || err.name === "AbortError");
+    throw new RetryableError(
+      timedOut
+        ? `the model took longer than ${LLM_TIMEOUT_MS / 1000} seconds`
+        : "could not reach the Fireworks API"
+    );
   }
-  const json = (await res.json()) as {
-    choices?: { message?: { content?: string } }[];
-  };
-  const content = json.choices?.[0]?.message?.content;
-  if (!content) throw new Error("Fireworks returned no content");
-  const parsed = ExtractionSchema.safeParse(JSON.parse(stripFences(content)));
+
+  if (res.status === 401 || res.status === 403) {
+    throw new GuardrailError(
+      "key_missing",
+      "Fireworks rejected the API key. Check FIREWORKS_API_KEY in .env.local and restart the server."
+    );
+  }
+  if (!res.ok) {
+    const msg = `Fireworks API answered HTTP ${res.status}`;
+    if (res.status === 429 || res.status >= 500) throw new RetryableError(msg);
+    throw new GuardrailError("llm_failed", `${msg}. Try again in a moment.`);
+  }
+
+  const json = (await res.json().catch(() => null)) as {
+    choices?: { message?: { content?: string | null }; finish_reason?: string }[];
+  } | null;
+  const choice = json?.choices?.[0];
+  const content = choice?.message?.content;
+  if (!content) {
+    throw new RetryableError(
+      choice?.finish_reason === "length"
+        ? "the model ran out of room before answering"
+        : "the model returned an empty answer"
+    );
+  }
+
+  let data: unknown;
+  try {
+    data = JSON.parse(stripFences(content));
+  } catch {
+    throw new RetryableError("the model returned malformed JSON");
+  }
+  const parsed = ExtractionSchema.safeParse(data);
   if (!parsed.success) {
-    throw new Error(
-      `Extraction failed schema validation: ${parsed.error.issues
-        .slice(0, 5)
+    throw new RetryableError(
+      `the model's answer failed validation (${parsed.error.issues
+        .slice(0, 3)
         .map((i) => `${i.path.join(".")}: ${i.message}`)
-        .join("; ")}`
+        .join("; ")})`
     );
   }
   return parsed.data;
 }
 
-/** Extract structured terms with one retry (LLM output occasionally drifts). */
+/**
+ * Extract structured terms with strict zod validation and one retry
+ * (timeouts, rate limits and the occasional malformed answer).
+ */
 export async function extractTerms(
   pageText: string,
   intent?: string
-): Promise<Extraction> {
-  try {
-    return await callOnce(pageText, intent);
-  } catch (err) {
-    if (err instanceof Error && err.message.includes("FIREWORKS_API_KEY")) {
-      throw err;
-    }
+): Promise<{ extraction: Extraction; model: string; latency_ms: number }> {
+  if (!isKeyConfigured()) {
+    throw new GuardrailError(
+      "key_missing",
+      "Guardrail isn't connected to its AI model yet. Add FIREWORKS_API_KEY to .env.local and restart the server."
+    );
+  }
+  const model = resolveModel();
+  const start = Date.now();
+  let lastProblem = "";
+  for (let attempt = 0; attempt < 2; attempt++) {
     try {
-      return await callOnce(pageText, intent);
-    } catch (err2) {
-      if (err2 instanceof Error && err2.message.includes("FIREWORKS_API_KEY")) {
-        throw err2;
-      }
-      throw new Error(
-        `Term extraction failed: ${err2 instanceof Error ? err2.message : err2}`
-      );
+      const extraction = await callOnce(pageText, intent, model);
+      return { extraction, model, latency_ms: Date.now() - start };
+    } catch (err) {
+      if (!(err instanceof RetryableError)) throw err;
+      lastProblem = err.message;
     }
   }
+  throw new GuardrailError(
+    "llm_failed",
+    `Couldn't read the terms on this page: ${lastProblem}. Try again, or paste just the pricing section.`
+  );
 }

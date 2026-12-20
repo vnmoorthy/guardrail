@@ -83,21 +83,50 @@ export type Reason = {
 
 export type Decision = "ALLOW" | "ASK" | "BLOCK";
 
+export const CheckSource = z.enum(["web", "extension", "mcp", "demo"]);
+export type CheckSource = z.infer<typeof CheckSource>;
+
+/** Money owed, derived deterministically from the extraction (never by the LLM). */
+export type CostSummary = {
+  due_today: number | null;
+  recurring: number | null;
+  billing_period: BillingPeriod | null;
+  first_year_total: number | null;
+};
+
 export type CheckResult = {
+  /** Activity-log id of this check, used to record an "approve anyway" override. */
+  id: string;
   decision: Decision;
   reasons: Reason[];
   extraction: Extraction;
+  costs: CostSummary;
+  /** Total wall-clock time for the check (fetch + LLM + rules). */
   latency_ms: number;
+  /** Time spent in the LLM call alone. */
+  llm_latency_ms: number;
+  model: string;
   url?: string;
+  site?: string;
   intent?: string;
   trial_days?: number | null;
+  /** True when the page text was trimmed to fit the model's input budget. */
+  text_trimmed: boolean;
 };
 
-export const CheckRequestSchema = z.object({
-  url: z.string().url().optional(),
-  pageText: z.string().min(1).optional(),
-  intent: z.string().optional(),
-  /** Per-check override rules; merged over the saved defaults. */
-  rules: RulesSchema.partial().optional(),
-});
+export const MAX_PAGE_TEXT_CHARS = 200_000;
+
+export const CheckRequestSchema = z
+  .object({
+    url: z.string().trim().url().max(2048).optional(),
+    pageText: z.string().trim().min(1).max(MAX_PAGE_TEXT_CHARS).optional(),
+    intent: z.string().trim().max(500).optional(),
+    /** Per-check override rules; merged over the saved defaults. */
+    rules: RulesSchema.partial().optional(),
+    max_price_usd: z.number().positive().optional(),
+    source: CheckSource.optional(),
+  })
+  .refine((r) => r.url || r.pageText, {
+    message: "Provide a page URL or paste the page text.",
+  });
 export type CheckRequest = z.infer<typeof CheckRequestSchema>;

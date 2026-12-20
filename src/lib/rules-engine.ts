@@ -1,4 +1,4 @@
-import type { Decision, Extraction, Reason, Rules } from "./types";
+import type { CostSummary, Decision, Extraction, Reason, Rules } from "./types";
 
 /**
  * Deterministic rules engine. Plain TypeScript, no LLM: same extraction + same
@@ -144,6 +144,17 @@ export function evaluate(
     });
   }
 
+  // 10. Nothing to check against: never ALLOW a page whose price we couldn't find.
+  if (today === null && recurring === null) {
+    reasons.push({
+      rule: "price_found",
+      severity: "ask",
+      message:
+        "Guardrail couldn't find a price on this page. Check the total yourself, or run the check on the checkout page.",
+      evidence: null,
+    });
+  }
+
   // Informational: other catches (never change the verdict)
   for (const c of ex.other_catches) {
     reasons.push({
@@ -160,4 +171,53 @@ export function evaluate(
       ? "ASK"
       : "ALLOW";
   return { decision, reasons };
+}
+
+const PERIODS_PER_YEAR: Partial<Record<string, number>> = {
+  monthly: 12,
+  quarterly: 4,
+  semiannual: 2,
+  annual: 1,
+};
+
+const round2 = (n: number) => Math.round(n * 100) / 100;
+
+/**
+ * What the purchase costs, computed from the extracted numbers (never by the
+ * LLM): due today, the recurring charge, and an estimated first-year total
+ * that accounts for a free trial delaying the first recurring charge.
+ */
+export function computeCosts(ex: Extraction): CostSummary {
+  const today = ex.price_today.value;
+  const recurring = ex.recurring_price.value;
+  const period = ex.billing_period.value;
+  const fees = ex.added_fees.reduce((sum, f) => sum + (f.amount ?? 0), 0);
+  const perYear = period ? PERIODS_PER_YEAR[period] : undefined;
+
+  let firstYear: number | null = null;
+  if (recurring !== null && perYear) {
+    const trialDays = ex.trial_days.value ?? 0;
+    const inTrial = trialDays > 0 || today === 0;
+    if (inTrial) {
+      // Charges fall on trialDays + k·period. A 2-day tolerance absorbs
+      // calendar-month rounding (a "30-day" trial is one month, not 0.99).
+      const periodDays = 365 / perYear;
+      const payments =
+        trialDays >= 363 ? 0 : Math.floor((363 - trialDays) / periodDays) + 1;
+      firstYear = (today ?? 0) + recurring * payments;
+    } else {
+      // Today's charge is the first period (possibly at an intro price).
+      firstYear = (today ?? recurring) + recurring * (perYear - 1);
+    }
+  } else if (today !== null) {
+    firstYear = today;
+  }
+  if (firstYear !== null) firstYear = round2(firstYear + fees);
+
+  return {
+    due_today: today,
+    recurring,
+    billing_period: period,
+    first_year_total: firstYear,
+  };
 }
