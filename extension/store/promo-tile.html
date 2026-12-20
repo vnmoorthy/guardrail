@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Guardrail promo tile 440×280</title>
+<!-- Brand tokens from src/app/globals.css (light theme). -->
+<style>
+  :root {
+    --bg: #f7f7f5;
+    --surface: #ffffff;
+    --line: #e4e4df;
+    --fg: #17171a;
+    --muted: #64646b;
+    --brand: #0b7a5f;
+    --brand-strong: #075f4a;
+    --brand-soft: #e3f3ed;
+    --allow: #0b7a5f; --allow-soft: #e3f3ed; --allow-line: #a9dccb;
+    --ask: #a15c00;   --ask-soft: #fdf1dd;   --ask-line: #f0cf95;
+    --block: #b42318; --block-soft: #fde8e6; --block-line: #f4b4ad;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { width: 440px; height: 280px; overflow: hidden; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Helvetica Neue", Arial, sans-serif;
+    color: var(--fg);
+    background:
+      radial-gradient(340px 220px at 108% -12%, var(--brand-soft) 0%, rgba(227,243,237,0) 70%),
+      radial-gradient(260px 180px at -10% 112%, #eef0ea 0%, rgba(238,240,234,0) 70%),
+      var(--bg);
+    -webkit-font-smoothing: antialiased;
+    position: relative;
+  }
+  .wrap { position: absolute; inset: 0; padding: 26px 28px 24px; display: flex; flex-direction: column; }
+  .brand { display: flex; align-items: center; gap: 11px; }
+  .mark {
+    width: 40px; height: 40px; border-radius: 11px;
+    background: linear-gradient(160deg, #108c6c 0%, var(--brand-strong) 100%);
+    display: grid; place-items: center;
+    box-shadow: 0 1px 2px rgb(23 23 26 / .08), 0 8px 18px -10px rgb(7 95 74 / .55);
+  }
+  .mark svg { width: 24px; height: 24px; }
+  .name { font-size: 25px; font-weight: 700; letter-spacing: -0.02em; }
+  .headline {
+    margin-top: 20px;
+    font-size: 29px; line-height: 1.1; font-weight: 700; letter-spacing: -0.025em;
+    max-width: 360px;
+  }
+  .headline em { font-style: normal; color: var(--brand); }
+  .pills { margin-top: auto; display: flex; gap: 8px; align-items: center; }
+  .pill {
+    display: inline-flex; align-items: center; gap: 6px;
+    height: 30px; padding: 0 13px 0 10px; border-radius: 999px;
+    font-size: 12.5px; font-weight: 700; letter-spacing: 0.06em;
+    border: 1px solid transparent;
+  }
+  .pill i { width: 7px; height: 7px; border-radius: 50%; display: block; }
+  .allow { color: var(--allow); background: var(--allow-soft); border-color: var(--allow-line); }
+  .allow i { background: var(--allow); }
+  .ask   { color: var(--ask);   background: var(--ask-soft);   border-color: var(--ask-line); }
+  .ask i { background: var(--ask); }
+  .block { color: var(--block); background: var(--block-soft); border-color: var(--block-line); }
+  .block i { background: var(--block); }
+  .foot { margin-top: 12px; font-size: 11.5px; color: var(--muted); font-weight: 500; }
+</style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="brand">
+      <span class="mark" aria-hidden="true">
+        <svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M12 3l7 3v5c0 4.5-3 8.2-7 10-4-1.8-7-5.5-7-10V6l7-3z"/>
+          <path d="M9 12l2 2 4-4"/>
+        </svg>
+      </span>
+      <span class="name">Guardrail</span>
+    </div>
+    <h1 class="headline">Check the <em>fine print</em> before you pay.</h1>
+    <div class="pills" aria-label="Verdicts: Allow, Ask me, Block">
+      <span class="pill allow"><i></i>ALLOW</span>
+      <span class="pill ask"><i></i>ASK ME</span>
+      <span class="pill block"><i></i>BLOCK</span>
+    </div>
+    <div class="foot">Reads the page. Quotes the evidence. Applies your rules.</div>
+  </div>
+</body>
+</html>

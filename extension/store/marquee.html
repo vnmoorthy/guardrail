@@ -1,0 +1,145 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Guardrail marquee 1400×560</title>
+<!-- Brand tokens from src/app/globals.css (light theme). -->
+<style>
+  :root {
+    --bg: #f7f7f5;
+    --surface: #ffffff;
+    --surface-2: #f1f1ee;
+    --line: #e4e4df;
+    --line-strong: #d4d4cd;
+    --fg: #17171a;
+    --muted: #64646b;
+    --subtle: #8b8b92;
+    --brand: #0b7a5f;
+    --brand-strong: #075f4a;
+    --brand-soft: #e3f3ed;
+    --allow: #0b7a5f; --allow-soft: #e3f3ed; --allow-line: #a9dccb;
+    --ask: #a15c00;   --ask-soft: #fdf1dd;   --ask-line: #f0cf95;
+    --block: #b42318; --block-soft: #fde8e6; --block-line: #f4b4ad;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { width: 1400px; height: 560px; overflow: hidden; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Helvetica Neue", Arial, sans-serif;
+    color: var(--fg);
+    background:
+      radial-gradient(760px 520px at 106% -20%, var(--brand-soft) 0%, rgba(227,243,237,0) 68%),
+      radial-gradient(620px 420px at -8% 118%, #ecefe8 0%, rgba(236,239,232,0) 70%),
+      var(--bg);
+    -webkit-font-smoothing: antialiased;
+    position: relative;
+  }
+  .wrap { position: absolute; inset: 0; padding: 56px 72px; display: flex; gap: 64px; align-items: center; }
+  .left { flex: 1 1 auto; min-width: 0; }
+  .brand { display: flex; align-items: center; gap: 16px; }
+  .mark {
+    width: 60px; height: 60px; border-radius: 16px;
+    background: linear-gradient(160deg, #108c6c 0%, var(--brand-strong) 100%);
+    display: grid; place-items: center;
+    box-shadow: 0 2px 4px rgb(23 23 26 / .08), 0 14px 28px -14px rgb(7 95 74 / .6);
+  }
+  .mark svg { width: 36px; height: 36px; }
+  .name { font-size: 38px; font-weight: 700; letter-spacing: -0.02em; }
+  .headline {
+    margin-top: 34px;
+    font-size: 66px; line-height: 1.04; font-weight: 700; letter-spacing: -0.03em;
+    max-width: 720px;
+  }
+  .headline em { font-style: normal; color: var(--brand); }
+  .sub {
+    margin-top: 22px; max-width: 640px;
+    font-size: 22px; line-height: 1.4; color: var(--muted); font-weight: 500;
+  }
+  .pills { margin-top: 34px; display: flex; gap: 12px; align-items: center; }
+  .pill {
+    display: inline-flex; align-items: center; gap: 9px;
+    height: 42px; padding: 0 19px 0 15px; border-radius: 999px;
+    font-size: 16px; font-weight: 700; letter-spacing: 0.07em;
+    border: 1.5px solid transparent;
+  }
+  .pill i { width: 9px; height: 9px; border-radius: 50%; display: block; }
+  .allow { color: var(--allow); background: var(--allow-soft); border-color: var(--allow-line); }
+  .allow i { background: var(--allow); }
+  .ask   { color: var(--ask);   background: var(--ask-soft);   border-color: var(--ask-line); }
+  .ask i { background: var(--ask); }
+  .block { color: var(--block); background: var(--block-soft); border-color: var(--block-line); }
+  .block i { background: var(--block); }
+
+  /* Verdict card: a plain graphic explaining the three answers, not a screenshot. */
+  .card {
+    flex: 0 0 470px; width: 470px;
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: 22px;
+    box-shadow: 0 2px 4px rgb(23 23 26 / .04), 0 28px 60px -30px rgb(23 23 26 / .35);
+    padding: 26px 26px 22px;
+    position: relative;
+  }
+  .card-top { display: flex; align-items: center; justify-content: space-between; padding-bottom: 16px; border-bottom: 1px solid var(--line); }
+  .card-title { font-size: 14px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: var(--subtle); }
+  .card-site { font-size: 13px; color: var(--muted); font-weight: 500; display: inline-flex; align-items: center; gap: 7px; }
+  .card-site b { width: 8px; height: 8px; border-radius: 50%; background: var(--brand); display: block; }
+  .row { display: flex; align-items: center; gap: 16px; padding: 17px 0; border-bottom: 1px solid var(--line); }
+  .row:last-of-type { border-bottom: none; }
+  .row .pill { height: 34px; padding: 0 14px 0 11px; font-size: 12.5px; min-width: 108px; justify-content: center; }
+  .row .pill i { width: 7px; height: 7px; }
+  .row-text { display: flex; flex-direction: column; gap: 2px; }
+  .row-text b { font-size: 17px; font-weight: 650; letter-spacing: -0.01em; }
+  .row-text span { font-size: 13.5px; color: var(--muted); }
+  .card-foot {
+    margin-top: 6px; padding-top: 15px; border-top: 1px solid var(--line);
+    font-size: 13px; color: var(--muted); display: flex; align-items: center; gap: 8px;
+  }
+  .card-foot svg { width: 15px; height: 15px; color: var(--brand); flex: none; }
+</style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="left">
+      <div class="brand">
+        <span class="mark" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M12 3l7 3v5c0 4.5-3 8.2-7 10-4-1.8-7-5.5-7-10V6l7-3z"/>
+            <path d="M9 12l2 2 4-4"/>
+          </svg>
+        </span>
+        <span class="name">Guardrail</span>
+      </div>
+      <h1 class="headline">Check the <em>fine print</em> before you pay.</h1>
+      <p class="sub">Reads the checkout or pricing page, quotes the real terms as evidence and answers against your own money rules.</p>
+      <div class="pills" aria-label="Verdicts: Allow, Ask me, Block">
+        <span class="pill allow"><i></i>ALLOW</span>
+        <span class="pill ask"><i></i>ASK ME</span>
+        <span class="pill block"><i></i>BLOCK</span>
+      </div>
+    </div>
+
+    <div class="card" aria-label="What each verdict means">
+      <div class="card-top">
+        <span class="card-title">Your verdict</span>
+        <span class="card-site"><b></b>on the page you're viewing</span>
+      </div>
+      <div class="row">
+        <span class="pill allow"><i></i>ALLOW</span>
+        <span class="row-text"><b>Nothing in your rules objects</b><span>No rule flags this purchase.</span></span>
+      </div>
+      <div class="row">
+        <span class="pill ask"><i></i>ASK ME</span>
+        <span class="row-text"><b>Needs your judgement</b><span>E.g. a free trial that turns into a charge.</span></span>
+      </div>
+      <div class="row">
+        <span class="pill block"><i></i>BLOCK</span>
+        <span class="row-text"><b>A rule is broken</b><span>E.g. over your limit, or an early-cancel fee.</span></span>
+      </div>
+      <div class="card-foot">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 12l2 2 4-4"/><circle cx="12" cy="12" r="9"/></svg>
+        Reasons cite the page's own words. The AI reads; your rules decide.
+      </div>
+    </div>
+  </div>
+</body>
+</html>
