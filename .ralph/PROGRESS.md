@@ -27,3 +27,26 @@ Next: B1–B7 (design system, hero checker, verdict card using `costs`/`ics`, ru
 - Live via HTTP API (`POST /api/check`, pageText from examples/): Adobe BLOCK (server 846 ms, LLM 842 ms), Audible ASK (664 / 663 ms), PragProg ALLOW (516 / 515 ms). All expected.
 - Live `npm run demo`: 3/3. Live MCP `check_purchase` (586 ms) and `compare_options` (recommends the passing option): pass.
 - Still open in F0: web UI and extension end to end. They depend on B2/B3 and D1, which are next.
+
+## 2026-12-20 15:12 PST — Review 1
+
+**Not demo-ready.** The core (API, rules engine, MCP) works; the product around it is mostly unbuilt and there is one real security hole.
+
+What was run:
+- `npm run typecheck` pass. `npm test` pass (70 tests). `npm run build` pass. `npm run mcp:smoke` pass (5 tools, live `check_purchase` 2.7 s, `compare_options` recommends the passing option). `npm run demo` 3/3 (1.5–1.7 s each).
+- Dev server on :3000 (state pointed at a scratch folder, so the real `rules.json` and activity log were not touched; `mcp:smoke` added its usual entries to the local gitignored log). Pages: `/` 200; `/rules`, `/activity`, `/connect`, `/favicon.ico`, `/opengraph-image` 404. API: health, rules GET/PUT/reset, log GET, approve (refuses ALLOW, idempotent on BLOCK), and check error paths (no body, bad JSON, empty, `file://`, bad URL, unreachable host, GET → 405) all behave as documented.
+- Live checks of the three examples over HTTP, twice each: BLOCK / ASK / ALLOW as expected every time, 1.0–3.2 s.
+- Not exercised: the Chrome extension in a browser (code read only), DELETE `/api/log`.
+
+Checked items: every `[x]` (A1–A6, C1–C3, E2) was re-verified and stays checked. A2 does what its line says, but see F1.
+
+Top risks, in order:
+1. **SSRF (F1)** — the URL fetch reaches localhost and private addresses; verified by reading a page served on 127.0.0.1. Any website in the user's browser can also trigger it (F10).
+2. **No README, no DEMO.md, one page of UI (F2, B1–B7, D1–D4, E1, E3)** — 1 h 30 min to the 4:45 PM freeze. The hackathon disclosures (AI assistance, models, Nexus usage, limitations) currently exist only in the page footer.
+3. **Evidence and accuracy claims (F3, F4, F5, F8)** — quotes are called verbatim but never verified; the Adobe example sometimes says "you cannot cancel online", which the page does not say; "$X/month billed annually" can be under-counted 12×; one example header carries an unverified claim about Adobe.
+4. **Rules can be bypassed or drift (F6, F7)** — the check API accepts caller-supplied rules; `rules.json` is tracked and rewritten at runtime.
+5. **Live-demo stability (F9, F15)** — one Turbopack panic killed the dev server after a build (recovered on restart); latency today is 1–3 s, not the 0.5–1 s recorded earlier, so avoid fixed speed claims.
+
+No key leakage found: `.env.local` and `data/` are ignored and absent from history, the health route reports only `keyConfigured`, and error paths don't echo the key or upstream bodies.
+
+Suggested order for the builder: F1 → F6 → B2/B3 (with F17) → F4/F5/F3 → B4–B7 → D1/D2 (with F12) → F2/E3/E1/F8 → the rest.
