@@ -68,3 +68,21 @@ Done (verified):
 - Tests: 130 pass (new: netguard, evidence, api-guard, store lock/defaults, extract fine print). typecheck + build pass.
 
 Next: B1–B3 + F17 (home page and verdict card), then B4–B7, D, README/DEMO/E1.
+
+## 2026-12-20 15:40 PST — iteration 2b: web app UI (B1–B7, F14, F17)
+
+Done (verified in a headless browser against `next dev`, light + dark, 1280 px and 375 px, no horizontal overflow):
+- B1 design system in `globals.css`: CSS-variable tokens (light/dark, decision colours allow/ask/block), Tailwind v4 `@theme inline`, class-based dark mode with a pre-paint script and a System/Light/Dark toggle, focus rings, reduced-motion support, `.btn/.field/.card` primitives. System font stack (no network fonts).
+- B2 home: hero ("Your money rules, enforced on every AI agent."), checker with URL / Paste text tabs (only one input visible; F17), labelled fields, Enter / ⌘-Enter submit, optional intent, example chips read from `examples/` headers (`src/lib/examples.ts`; one click runs the check), Check button with live elapsed timer, skeleton while loading, friendly error panel per error code (fetch failure offers "Paste the page text instead"), key-missing banner from `/api/health`. No fixed latency claims anywhere (F15-safe).
+- B3 verdict card: decision header, cost stats (due today, recurring `$x/mo`, first-year total labelled "Estimate at the listed price" — F14 chose the label route; MCP already says "est."), reasons sorted block→ask→note with severity, evidence quote, plain-language rule name, and an "evidence not verified" note for flagged quotes; model + latency. Buttons: Copy summary (toast), Download trial reminder (.ics, only when a trial exists), Approve anyway (POST /api/log/approve → "Approved anyway ✓", shows in Activity), Check another. Money always 2 decimals (`src/lib/format.ts`).
+- B4 `/rules`: every rule editable, "Spending limit per purchase" wording (F11), segmented subscriptions control, switches, client validation with inline errors, dirty tracking, Save (toast), Discard, Reset to defaults with inline confirm. Verified: save 150 → `data/rules.json`, invalid −3 shows error, reset → 100; tracked `rules.json` untouched.
+- B5 `/activity`: entries with time, site/intent, decision or "Approved", top reason, price, source (Web / Extension / AI agent / Demo script), latency; filter chips with counts; 5 s refresh while visible; empty states; Clear log with inline confirm. (Clear was not clicked to keep the existing local log; DELETE path is unit-tested and origin-guarded.)
+- B6 `/connect`: live status (server, key configured, model), copy-able `claude mcp add guardrail -- <abs tsx> <abs mcp/server.ts>`, Claude Desktop JSON, extension load-unpacked steps with the absolute folder.
+- B7 nav + footer (disclaimer + AI-assistance disclosure), 404 page, error boundary (`retry` prop per this Next version's docs), `favicon.ico` + `icon.svg`, generated OG image, per-page titles. `/favicon.ico`, `/icon.svg`, `/opengraph-image` → 200.
+- Live checks from the UI: ADT example BLOCK, Coursera ASK (trial reminder + approve worked), PragProg ALLOW; `npm run demo` 3/3 (483–945 ms). typecheck, 130 tests, build pass.
+
+Notes:
+- Another worker is building the extension (`extension/`) and replaced `examples/` (ADT, Coursera, PragProg excerpts) in the same working tree during this iteration. My 15:25 commit (4f8d81a) accidentally swept in its in-progress files (`extension/grab.js`, `shared.js`, icons, manifest, `.gitignore` `.gstack/`, TODO F18). From then on I staged only `src/` and `.ralph/`. I did not edit `extension/` or `examples/`.
+- F0: web UI part done; extension part belongs to D.
+
+Next: F2 README, E3 DEMO.md (reset-rules step, `npm run dev` clears `.next`, BLOCK reasons per current examples), F15 measured latency range in README/DEMO, then D/E1/F8/F12/F18 if the other worker hasn't finished them.
