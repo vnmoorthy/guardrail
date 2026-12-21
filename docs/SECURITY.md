@@ -1,6 +1,6 @@
 # Guardrail security notes
 
-Written from a read of the code at commit `e7cfbe9` (main, 2026-12-20). Every protection below names
+Written from a read of the code at `main` `8aac1f7` (2026-12-20); the guards in `src/lib/api.ts` and `src/lib/store.ts` changed slightly since `e7cfbe9` without affecting any claim here. Every protection below names
 the file that implements it. Where the code does not protect something, it says so under
 [Known limits](#known-limits). For the user-facing data policy see [`PRIVACY.md`](PRIVACY.md).
 
