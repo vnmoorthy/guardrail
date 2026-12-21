@@ -382,7 +382,7 @@ whatever `source` it claims, unless it sends the owner token.
 
 | Command | What it does | Status on 2026-12-20 |
 | --- | --- | --- |
-| `npm test` | Unit tests: rules engine, evidence checks, SSRF guard, store, schemas, hook, controls, API guards, ICS, LLM client, pricing and cost | 427 tests in 25 files pass |
+| `npm test` | Unit tests: rules engine, evidence checks, SSRF guard, store, schemas, hook, controls, API guards, ICS, LLM client, pricing and cost | 491 tests in 27 files pass |
 | `npm run typecheck` | TypeScript check | passes |
 | `npm run build` | Production build (don't run while `npm run dev` is running; they share `.next`) | passes in CI |
 | `npm run doctor` | Checks Node, dependencies, build, key, port, MCP server and `data/`, with a fix for each failure | runs |
