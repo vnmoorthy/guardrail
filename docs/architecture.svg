@@ -182,7 +182,7 @@
 
   <!-- Activity log -->
   <path d="M 1392 458 L 1392 496" class="flow" marker-end="url(#arrow)"/>
-  <rect x="1294" y="500" width="196" height="118" rx="14" class="soft"/>
+  <rect x="1294" y="500" width="196" height="134" rx="14" class="soft"/>
   <text x="1312" y="527" class="h-sm">Activity log</text>
   <text x="1312" y="545" class="mono tag">data/activity_log.json</text>
   <text x="1312" y="568" class="b">Every check and “approve</text>
