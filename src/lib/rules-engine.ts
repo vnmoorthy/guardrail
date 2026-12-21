@@ -1,5 +1,5 @@
 import type { BillingPeriod, CostSummary, Decision, ExitTerms, Extraction, PlanRow, Reason, Rules } from "./types";
-import { isPerSeat } from "./evidence";
+import { isPerSeat, isRequiredPurchaseQuote } from "./evidence";
 
 /**
  * Deterministic rules engine. Plain TypeScript, no LLM: same extraction + same
@@ -480,6 +480,10 @@ export function computeCosts(ex: Extraction): CostSummary {
       firstYear = (today ?? 0) + recurring * payments;
       const after = trialDays > 0 ? ` after a ${trialDays}-day free trial` : "";
       parts.push(payments > 0 ? `${payments} × ${fmt(recurring)}${after}` : `${fmt(0)} during the free trial`);
+    } else if (requiredPurchaseToday(ex) !== null) {
+      // Today's charge buys equipment or installation: it doesn't replace a period.
+      firstYear = (today as number) + recurring * perYear;
+      parts.push(`${fmt(today as number)} required purchase today`, perYear === 1 ? fmt(recurring) : `${perYear} × ${fmt(recurring)}`);
     } else {
       // Today's charge is the first period (possibly at an intro price).
       firstYear = (today ?? recurring) + recurring * (perYear - 1);
@@ -544,6 +548,18 @@ export function computeCosts(ex: Extraction): CostSummary {
 }
 
 const near = (a: number, b: number) => Math.abs(a - b) <= Math.max(0.02, b * 0.005);
+
+/**
+ * A required one-time purchase charged today on top of a recurring plan
+ * ("Req. min $599 pro installed system purchase"), or null.
+ */
+export function requiredPurchaseToday(ex: Extraction): number | null {
+  const today = ex.price_today.value;
+  const recurring = ex.recurring_price.value;
+  if (today === null || today <= 0 || recurring === null || near(today, recurring)) return null;
+  if (ex.usage_based?.value === true || ex.billing_period.value === null || ex.billing_period.value === "one_time") return null;
+  return isRequiredPurchaseQuote(ex.price_today.quote) ? today : null;
+}
 
 const fmtPct = (n: number) => (Number.isInteger(n) ? String(n) : n.toFixed(1));
 
@@ -770,8 +786,16 @@ export function planRows(ex: Extraction): PlanRow[] {
     .filter((p): p is typeof p & { first_year: number } => p.first_year !== null)
     .slice(0, 4);
   if (rows.length < 2) return [];
+  // The plan being priced carries the required purchase, so its row matches
+  // the card's first-year total. Rows are then not like for like: no "cheapest".
+  const purchase = requiredPurchaseToday(ex);
+  const priced = ex.recurring_price.value;
+  if (purchase !== null && priced !== null) {
+    const i = rows.findIndex((r) => r.period === ex.billing_period.value && Math.abs(r.price - priced) < 0.005);
+    if (i >= 0) rows[i] = { ...rows[i], first_year: round2(rows[i].first_year + purchase) };
+  }
   const min = Math.min(...rows.map((r) => r.first_year));
-  const unique = rows.filter((r) => r.first_year === min).length === 1;
+  const unique = purchase === null && rows.filter((r) => r.first_year === min).length === 1;
   return rows.map((r) => ({
     name: r.name,
     price: r.price,

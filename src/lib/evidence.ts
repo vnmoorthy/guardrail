@@ -219,6 +219,9 @@ export function fixPrepaidTerm(ex: Extraction): Extraction {
   const per = ex.recurring_price.value;
   const today = ex.price_today.value;
   if (ex.billing_period.value !== "monthly" || per === null || per <= 0) return ex;
+  // A required equipment/installation purchase is not a prepaid term, even
+  // when it happens to be close to 12 months of the plan ($599 vs 12 × $49.99).
+  if (today !== null && isRequiredPurchaseQuote(ex.price_today.quote)) return ex;
   const months = ex.upfront_months?.value ?? null;
   const total = ex.billed_upfront_total;
   const asTerm = (charge: number, quote: string | null, termMonths: number): Extraction => ({
@@ -519,7 +522,85 @@ export function normaliseExtraction(ex: Extraction, pageText?: string): Extracti
       billing_period: { value: null, quote: null },
     };
   }
+  out = fixExitWording(out, pageText);
+  out = fixRequiredPurchase(out);
   return fixPrepaidTerm(fixPerMonthBilledAnnually(fixDiscountPeriodCommitment(out, pageText), pageText));
+}
+
+/** A fee for leaving early is said to apply ("Early cancel fees apply"). */
+const FEE_APPLIES =
+  /\b(?:early[- ](?:cancel(?:l?ation)?|termination|exit)|cancell?ation|termination)\s+(?:fees?|charges?|penalt(?:y|ies))\s+(?:may\s+|will\s+)?apply\b|\b(?:early[- ](?:cancel(?:l?ation)?|termination)|cancell?ation|termination)\s+fees?\b/i;
+/** Wording that says there is no such fee. */
+const FEE_NEGATED = /\bno\s+(?:early[- ]?)?(?:termination|cancell?ation|cancel|exit)?\s*(?:fees?|charges?|penalt(?:y|ies))\b|\bwithout\b|\bfee[- ]free\b|\bfree\s+to\s+cancel\b/i;
+/** A quote about cancelling, not about calling to buy or to learn more. */
+const CANCEL_WORDS = /\bcancel\w*|\bterminat\w*|\bend\s+(?:your|the|my)\s+(?:plan|subscription|service|contract|membership)\b/i;
+export const FEE_NOT_STATED = "applies (amount not stated)";
+
+/** True when this text says an early-cancellation fee applies and nothing negates it. */
+export function saysEarlyFeeApplies(text: string | null | undefined): boolean {
+  return !!text && FEE_APPLIES.test(text) && !FEE_NEGATED.test(text);
+}
+
+/**
+ * The cost of leaving early and the way to cancel, made stable:
+ * - a verified quote that says an early-cancellation fee applies, with no
+ *   amount, still counts as a fee ("applies (amount not stated)");
+ * - with nothing from the model, a lock-in over a month and a page sentence
+ *   that says plainly such fees apply give the fee, quoted in the page's words;
+ * - a cancel method counts only when its quote is about cancelling.
+ */
+export function fixExitWording(ex: Extraction, pageText?: string): Extraction {
+  const page = pageText === undefined ? null : normaliseForMatch(pageText);
+  const onPage = (q: string | null | undefined): boolean =>
+    page === null ? !!q : !!q && !hasPlaceholder(q) && quoteAppearsIn(q, page);
+  let out = ex;
+  const etf = out.early_termination_fee;
+  if (etf.value === null && etf.quote && onPage(etf.quote) && saysEarlyFeeApplies(etf.quote)) {
+    out = { ...out, early_termination_fee: { value: FEE_NOT_STATED, quote: etf.quote } };
+  } else if (etf.value === null && !etf.quote && pageText && (out.commitment_months.value ?? 0) > 1) {
+    const sentence = pageText
+      .split(/(?<=[.!?])\s+|\n+/)
+      .map((t) => t.replace(/\s+/g, " ").trim())
+      .find((t) => t.length <= 200 && /\bapply\b/i.test(t) && saysEarlyFeeApplies(t));
+    if (sentence) out = { ...out, early_termination_fee: { value: FEE_NOT_STATED, quote: sentence } };
+  }
+  const cm = out.cancel_method;
+  if (cm.value !== null && !(cm.quote && CANCEL_WORDS.test(cm.quote))) {
+    out = { ...out, cancel_method: { value: null, quote: null } };
+  }
+  return out;
+}
+
+/** Today's charge buys equipment, a system, installation, setup or activation, not the plan's first period. */
+const REQUIRED_PURCHASE =
+  /\b(?:equipment|hardware|devices?|system|install(?:ed|ation)?|set[- ]?up|activation)\b/i;
+
+export function isRequiredPurchaseQuote(quote: string | null | undefined): boolean {
+  return !!quote && REQUIRED_PURCHASE.test(quote) && /\b(?:purchase|buy|req(?:\.|uired|uires?)?|min(?:\.|imum)?|one[- ]time|fee|cost)\b/i.test(quote);
+}
+
+/**
+ * A required one-time purchase with a recurring plan reads the same whichever
+ * way the model put it: as today's price, or as an added fee with today unset
+ * (or today set to the monthly price). Canonical form: today = the purchase,
+ * the fee removed; computeCosts then adds every period on top.
+ */
+export function fixRequiredPurchase(ex: Extraction): Extraction {
+  const recurring = ex.recurring_price.value;
+  if (recurring === null || ex.billing_period.value === null || ex.billing_period.value === "one_time") return ex;
+  const today = ex.price_today.value;
+  const idx = ex.added_fees.findIndex(
+    (f) => f.amount !== null && f.amount > 0 && (f.percent ?? null) === null && isRequiredPurchaseQuote(`${f.name} ${f.quote ?? ""}`)
+  );
+  if (idx < 0) return ex;
+  const fee = ex.added_fees[idx];
+  const same = (a: number, b: number) => Math.abs(a - b) < 0.005;
+  if (today !== null && !same(today, recurring) && !same(today, fee.amount as number)) return ex;
+  return {
+    ...ex,
+    price_today: { value: fee.amount, quote: fee.quote || ex.price_today.quote || fee.name },
+    added_fees: ex.added_fees.filter((_, i) => i !== idx),
+  };
 }
 
 /** "2% online store transaction fee" read as $2 becomes a 2% fee with no dollar amount. */
