@@ -5,7 +5,8 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { DECISION_LABEL, modelName, money, perPeriod, seconds } from "@/lib/format";
 import type { MonthTotal } from "@/lib/controls";
 import type { LogEntry } from "@/lib/store";
-import type { BillingPeriod, Decision } from "@/lib/types";
+import type { Decision } from "@/lib/types";
+import { comingUp, entryPrice, isUndecided, periodOf, undecidedFirst, type ComingUp } from "./activity-utils";
 import styles from "./ActivityLog.module.css";
 import { useToast } from "./Toast";
 
@@ -34,8 +35,6 @@ const TINT: Record<Decision, string> = {
   BLOCK: "bg-block-soft text-block",
 };
 
-const PERIODS = new Set(["one_time", "weekly", "biweekly", "monthly", "quarterly", "semiannual", "annual", "other"]);
-const periodOf = (e: LogEntry) => (PERIODS.has(e.billing_period ?? "") ? (e.billing_period as BillingPeriod) : null);
 
 function when(iso: string) {
   const d = new Date(iso);
@@ -45,9 +44,36 @@ function when(iso: string) {
   return sameDay ? `Today, ${time}` : `${d.toLocaleDateString([], { month: "short", day: "numeric" })}, ${time}`;
 }
 
-function price(e: LogEntry) {
-  if (e.recurring_price !== null) return `${money(e.recurring_price, e.currency ?? "USD")}${perPeriod(periodOf(e))}`;
-  return e.price_today !== null ? money(e.price_today, e.currency ?? "USD") : "—";
+const price = entryPrice;
+
+/** Renewals in the next 14 days for purchases you confirmed. Hidden when there are none. */
+function ComingUpCard({ items }: { items: ComingUp[] }) {
+  if (items.length === 0) return null;
+  return (
+    <section aria-labelledby="coming-title" className="card mb-3 px-4 py-3.5">
+      <h2 id="coming-title" className="text-xs font-medium text-muted">
+        Coming up in the next 14 days
+      </h2>
+      <ul className="mt-2 divide-y divide-line">
+        {items.map((x) => (
+          <li key={`${x.id}-${x.date.getTime()}`} className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-0.5 py-2 text-sm">
+            <span className="min-w-0">
+              <span className="font-semibold">{x.site}</span> renews
+            </span>
+            <span className="num text-muted">
+              <time dateTime={x.date.toISOString().slice(0, 10)} className="font-medium text-fg">
+                {x.date.toLocaleDateString([], { weekday: "short", month: "short", day: "numeric" })}
+              </time>{" "}
+              · {x.amount}
+            </span>
+          </li>
+        ))}
+      </ul>
+      <p className="mt-1 text-xs text-subtle">
+        Counted from the day you marked “I bought this”. A free trial or a different start date moves it.
+      </p>
+    </section>
+  );
 }
 
 const PAGE = 30;
@@ -119,8 +145,24 @@ function Actions({ e, onChange }: { e: LogEntry; onChange: () => void }) {
   }
   if (e.kind !== "check") return null;
   const bought = Boolean(e.purchased_at);
+  const declined = Boolean(e.declined_at);
   return (
     <div className="flex flex-wrap items-center gap-2 px-4 pb-4 sm:px-5 sm:pl-[4.25rem]">
+      {e.decision !== "ALLOW" && !bought ? (
+        <button
+          type="button"
+          className="btn btn-ghost h-9"
+          disabled={busy}
+          onClick={() =>
+            send("/api/log/decline", { id: e.id, declined: !declined }, () =>
+              declined ? "Undone: no decision recorded" : "Recorded: you decided not to buy this"
+            )
+          }
+        >
+          {declined ? "Undo “Don’t buy”" : "Don’t buy"}
+        </button>
+      ) : null}
+      {declined ? null : (
       <button
         type="button"
         className={`btn h-9 ${bought ? "btn-ghost" : "btn-secondary"}`}
@@ -133,6 +175,7 @@ function Actions({ e, onChange }: { e: LogEntry; onChange: () => void }) {
       >
         {bought ? "Undo “I bought this”" : "I bought this"}
       </button>
+      )}
       {e.url ? (
         <button
           type="button"
@@ -147,6 +190,55 @@ function Actions({ e, onChange }: { e: LogEntry; onChange: () => void }) {
           Block this store
         </button>
       ) : null}
+    </div>
+  );
+}
+
+/** Approve anyway / Don't buy, shown on undecided Ask-me rows without opening them. */
+function Decide({ e, onChange }: { e: LogEntry; onChange: () => void }) {
+  const toast = useToast();
+  const [busy, setBusy] = useState(false);
+  async function send(url: string, body: unknown, done: string) {
+    setBusy(true);
+    try {
+      const res = await fetch(url, {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify(body),
+      });
+      const json = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(json.error ?? `HTTP ${res.status}`);
+      toast(done);
+      onChange();
+    } catch (err) {
+      toast(err instanceof Error ? err.message : "Something went wrong", "error");
+    } finally {
+      setBusy(false);
+    }
+  }
+  return (
+    <div
+      className="flex flex-wrap items-center gap-2 px-4 pb-3.5 sm:px-5 sm:pl-[4.25rem]"
+      role="group"
+      aria-label={`Decide on ${merchant(e)}`}
+    >
+      <span className="mr-1 text-xs font-semibold uppercase tracking-wide text-ask">Waiting for you</span>
+      <button
+        type="button"
+        className="btn btn-secondary h-9"
+        disabled={busy}
+        onClick={() => send("/api/log/decline", { id: e.id, declined: true }, "Recorded: you decided not to buy this")}
+      >
+        Don’t buy
+      </button>
+      <button
+        type="button"
+        className="btn btn-ghost h-9"
+        disabled={busy}
+        onClick={() => send("/api/log/approve", { id: e.id, source: "web" }, "Approved: your override is in the log")}
+      >
+        Approve anyway
+      </button>
     </div>
   );
 }
@@ -167,6 +259,7 @@ function Detail({ e, all }: { e: LogEntry; all: LogEntry[] }) {
     ["When", new Date(e.timestamp).toLocaleString()],
   ];
   if (e.purchased_at) rows.push(["You bought it", new Date(e.purchased_at).toLocaleString()]);
+  if (e.declined_at) rows.push(["You decided", `Not to buy · ${new Date(e.declined_at).toLocaleString()}`]);
   if (e.kind === "check") {
     rows.push(["Checked in", e.latency_ms !== null ? seconds(e.latency_ms) : "—"]);
     rows.push(["Model", e.model ? modelName(e.model) : "—"]);
@@ -247,6 +340,9 @@ export function ActivityLog() {
     });
   }, [entries, filter, source, query]);
 
+  const ordered = useMemo(() => undecidedFirst(shown, entries ?? []), [shown, entries]);
+  const upcoming = useMemo(() => comingUp(entries ?? []), [entries]);
+
   const narrowed = filter !== "all" || source !== "any" || query.trim() !== "";
 
   function toggle(id: string) {
@@ -288,9 +384,20 @@ export function ActivityLog() {
   return (
     <div className="mt-8">
       {entries && entries.length > 0 && month ? <MonthCard month={month} /> : null}
+      <ComingUpCard items={upcoming} />
       {entries && entries.length > 0 ? (
         <dl className="mb-8 grid grid-cols-2 gap-3 lg:grid-cols-4" aria-label="Summary">
-          <Tile label="Checks" value={checks} hint={checks === 1 ? "page checked" : "pages checked"} />
+          <Tile
+            label="Checks"
+            value={checks}
+            hint={
+              counts.override > 0
+                ? `${checks === 1 ? "page" : "pages"} checked; with ${counts.override} ${counts.override === 1 ? "approval" : "approvals"}, ${counts.all} log entries`
+                : checks === 1
+                  ? "page checked"
+                  : "pages checked"
+            }
+          />
           <Tile label="Blocked" value={counts.BLOCK} hint="broke one of your rules" tone="text-block" />
           <Tile label="Asked you" value={counts.ASK} hint="needed your OK" tone="text-ask" />
           <Tile label="Approved anyway" value={counts.override} hint="you went ahead" />
@@ -382,7 +489,8 @@ export function ActivityLog() {
               <p className="mt-2 text-2xl font-bold tracking-tight">No checks yet</p>
               <p className="mt-2 max-w-md text-muted">
                 Each time a page is checked — here, from the Chrome extension, or by an AI agent before it
-                buys — the verdict lands in this log. Only the verdict is kept, never the page.
+                buys — the verdict lands in this log. Only the site, the request, the price and the verdict are
+                kept, never the page text.
               </p>
               <div className="mt-5 flex flex-wrap gap-2">
                 <Link href="/" className="btn btn-primary">
@@ -427,9 +535,10 @@ export function ActivityLog() {
       ) : (
         <div className="card overflow-hidden">
           <ul className="divide-y divide-line" aria-label="Activity entries">
-            {shown.slice(0, limit).map((e) => {
+            {ordered.slice(0, limit).map((e) => {
               const isOpen = open.has(e.id);
               const override = e.kind === "override";
+              const undecided = entries ? isUndecided(e, entries) : false;
               return (
                 <li key={e.id} className={isOpen ? "bg-surface-2/50" : undefined}>
                   <button
@@ -464,6 +573,8 @@ export function ActivityLog() {
                         <span>{when(e.timestamp)}</span>
                         {e.purchased_at ? (
                           <span className="rounded bg-allow-soft px-1.5 py-px font-medium text-allow">Bought</span>
+                        ) : e.declined_at ? (
+                          <span className="rounded bg-surface-2 px-1.5 py-px font-medium text-muted">Not buying</span>
                         ) : null}
                         <span className="num text-fg sm:hidden">{price(e)}</span>
                       </span>
@@ -475,6 +586,7 @@ export function ActivityLog() {
                       </span>
                     </span>
                   </button>
+                  {undecided ? <Decide e={e} onChange={load} /> : null}
                   <div id={`entry-${e.id}`} hidden={!isOpen}>
                     {isOpen ? (
                       <>

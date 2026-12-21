@@ -340,7 +340,7 @@ export function Checker({
                     onClick={() => tryExample(ex)}
                     disabled={loading}
                     aria-pressed={active}
-                    aria-label={`${ex.title} — see what it hides`}
+                    aria-label={`${ex.title} — see the check`}
                     className={`card card-lift group flex h-full w-full flex-col p-4 text-left disabled:cursor-wait disabled:opacity-70 ${
                       active ? "border-fg ring-2 ring-fg" : ""
                     }`}
@@ -353,7 +353,7 @@ export function Checker({
                       <span className="sr-only">The page advertises: </span>“{meta.advertised}”
                     </span>
                     <span className="mt-auto flex items-center gap-1.5 pt-3 text-sm font-medium text-brand group-hover:text-brand-strong">
-                      {loading && active ? "Checking…" : "See what it hides"}
+                      {loading && active ? "Checking…" : "See the check"}
                       <span aria-hidden="true" className="transition-transform group-hover:translate-x-0.5">→</span>
                     </span>
                   </button>

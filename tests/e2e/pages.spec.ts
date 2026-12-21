@@ -85,7 +85,7 @@ test.describe("mobile 390px layout", () => {
 
   test("home checker works on mobile: chip → verdict card fits the viewport", async ({ page }) => {
     await page.goto("/");
-    await page.getByRole("button", { name: /Pragmatic Programmer.*see what it hides/ }).click();
+    await page.getByRole("button", { name: /Pragmatic Programmer.*see the check/ }).click();
     const card = page.locator("article[aria-labelledby='verdict-title']");
     await expect(card).toBeVisible({ timeout: 60_000 });
     await expect(card.getByRole("heading", { level: 2 })).toHaveText(/^Allow$/);

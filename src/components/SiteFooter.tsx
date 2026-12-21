@@ -11,7 +11,8 @@ export function SiteFooter() {
             Guardrail
           </div>
           <p className="max-w-md text-muted">
-            Guidance, not financial or legal advice. Guardrail reads pages with an AI model and can
+            Guardrail checks what you or a connected agent bring to it; it can&apos;t see or stop
+            purchases that never ask it. Guidance, not financial or legal advice. Guardrail reads pages with an AI model and can
             misread them — always check the merchant&apos;s own terms before you pay.
           </p>
           <p className="max-w-md text-subtle">

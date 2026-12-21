@@ -76,8 +76,9 @@ export default async function Home() {
               Your money rules, enforced on every AI agent.
             </h1>
             <p className="mt-4 max-w-xl text-lg leading-relaxed text-muted text-pretty">
-              Guardrail lifts the fine print off any checkout page — trials that turn into charges,
-              lock-ins billed monthly, fees added at the last step — and stamps it{" "}
+              Connected agents check with Guardrail before they pay. It lifts the fine print off the
+              checkout page — trials that turn into charges, lock-ins billed monthly, fees added at the
+              last step — and stamps it{" "}
               <span className="font-semibold text-allow">Allow</span>,{" "}
               <span className="font-semibold text-ask">Ask me</span> or{" "}
               <span className="font-semibold text-block">Block</span>, with the quotes to prove it.
@@ -240,11 +241,11 @@ export default async function Home() {
           <Stamp verdict="BLOCK" size="lg" />
         </div>
         <h2 id="close-title" className="mx-auto max-w-2xl text-3xl font-bold tracking-tight text-balance sm:text-5xl">
-          Set your rules once. Let any agent shop.
+          Set your rules once. Check before anyone pays.
         </h2>
         <p className="mx-auto mt-4 max-w-xl text-muted">
-          Spending limit, subscriptions, commitment length, fees, trials — Guardrail holds every
-          agent and every checkout to them.
+          Spending limit, subscriptions, commitment length, fees, trials — Guardrail checks every page
+          you or a connected agent bring to it against them. It can&apos;t see purchases that skip it.
         </p>
         <div className="mt-8 flex flex-wrap justify-center gap-3">
           <Link href="/rules" className="btn btn-brand btn-lg">

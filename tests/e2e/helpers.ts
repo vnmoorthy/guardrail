@@ -7,9 +7,9 @@ export const CHIPS = {
   pragprog: "The Pragmatic Programmer, 20th Anniversary Edition (ebook)",
 } as const;
 
-/** Example cards are named "<title> — see what it hides"; match on the title. */
+/** Example cards are named "<title> — see the check"; match on the title. */
 export function chipName(title: string): RegExp {
-  return new RegExp(`^${title.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")} — see what it hides$`);
+  return new RegExp(`^${title.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")} — see the check$`);
 }
 
 /**

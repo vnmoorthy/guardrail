@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useEffect, useState } from "react";
 import { icsFilename, reminderLeadDays, trialReminderIcs } from "@/lib/ics";
 import {
@@ -15,7 +16,8 @@ import {
   seconds,
   summarise,
 } from "@/lib/format";
-import type { CheckResult, Decision, Reason, Severity } from "@/lib/types";
+import type { CheckResult, Decision, Reason, Rules, Severity } from "@/lib/types";
+import { priceWords, ruleLimit } from "./verdict-limits";
 import { useToast } from "./Toast";
 import { Stamp } from "./ui/Stamp";
 
@@ -54,10 +56,11 @@ const REASON_TONE: Record<Severity, { mark: string; rule: string }> = {
   info: { mark: "hl", rule: "text-muted border-line bg-surface-2" },
 };
 
-function ReasonRow({ reason, index }: { reason: Reason; index: number }) {
+function ReasonRow({ reason, result, rules }: { reason: Reason; result: CheckResult; rules: Rules | null }) {
   const t = REASON_TONE[reason.severity];
+  const lim = ruleLimit(reason, result, rules);
   return (
-    <li className="animate-rise flex gap-3 py-4 first:pt-0 last:pb-0" style={{ animationDelay: `${120 + index * 70}ms` }}>
+    <li className="flex gap-3 py-4 first:pt-0 last:pb-0">
       <span
         className={`mt-0.5 h-fit shrink-0 rounded-md border px-1.5 py-0.5 text-[11px] font-semibold uppercase tracking-wide ${SEVERITY_TONE[reason.severity]}`}
       >
@@ -80,6 +83,25 @@ function ReasonRow({ reason, index }: { reason: Reason; index: number }) {
           <span aria-hidden="true">Rule · </span>
           <span className="font-medium text-muted">{RULE_LABEL[reason.rule] ?? reason.rule}</span>
         </p>
+        {lim ? (
+          <p className="num flex flex-wrap items-center gap-x-2 gap-y-1 text-[13px] text-muted" data-testid="rule-limit">
+            <span>
+              Your limit <span className="font-semibold text-fg">{lim.limit}</span>
+            </span>
+            {lim.page ? (
+              <>
+                <span aria-hidden="true">·</span>
+                <span>
+                  This page <span className="font-semibold text-fg">{lim.page}</span>
+                </span>
+              </>
+            ) : null}
+            <span aria-hidden="true">·</span>
+            <Link href={lim.href} className="font-medium text-brand underline-offset-4 hover:underline">
+              Change rule<span className="sr-only">: {RULE_LABEL[reason.rule] ?? reason.rule}</span>
+            </Link>
+          </p>
+        ) : null}
       </div>
     </li>
   );
@@ -201,34 +223,11 @@ export function plainSummary(result: CheckResult, reasons: Reason[]): string {
   return others > 0 ? `${msg} (plus ${others} more ${others === 1 ? "rule" : "rules"} flagged).` : `${msg}.`;
 }
 
-/** Count a number up from 0 over ~600 ms (instant with reduced motion). */
-function useCountUp(target: number | null) {
-  const [v, setV] = useState(target ?? 0);
-  useEffect(() => {
-    if (target === null) return;
-    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
-      setV(target);
-      return;
-    }
-    let raf = 0;
-    const start = performance.now();
-    const step = (t: number) => {
-      const p = Math.min(1, (t - start) / 650);
-      setV(target * (1 - Math.pow(1 - p, 3)));
-      if (p < 1) raf = requestAnimationFrame(step);
-    };
-    raf = requestAnimationFrame(step);
-    return () => cancelAnimationFrame(raf);
-  }, [target]);
-  return v;
-}
-
 /** "The price you see" vs "the first-year cost", as two bars. */
 function PriceVsYear({ result }: { result: CheckResult }) {
   const c = result.costs;
   const seen = c.recurring ?? c.due_today;
   const year = c.first_year_total;
-  const yearShown = useCountUp(year);
   if (seen === null || year === null || year <= 0) return null;
   const seenLabel = c.recurring !== null ? `${money(c.recurring, c.currency)}${perPeriod(c.billing_period)}` : money(seen, c.currency);
   const pct = Math.max(2, Math.min(100, (seen / year) * 100));
@@ -246,32 +245,32 @@ function PriceVsYear({ result }: { result: CheckResult }) {
             <span className="num font-semibold">{seenLabel}</span>
           </div>
           <div className="mt-1.5 h-2.5 overflow-hidden rounded-full bg-line/70" aria-hidden="true">
-            <div className="animate-fill h-full rounded-full bg-muted/70" style={{ width: `${pct}%` }} />
+            <div className="h-full rounded-full bg-muted/70" style={{ width: `${pct}%` }} />
           </div>
         </div>
         <div>
           <div className="flex items-baseline justify-between gap-3 text-sm">
             <span className="text-muted">What the first year costs{c.first_year_is_minimum ? " (at least)" : ""}</span>
             <span className={`num text-xl font-bold tracking-tight ${tone.text}`}>
-              <span aria-hidden="true">{money(Math.round(yearShown * 100) / 100, c.currency)}</span>
-              <span className="sr-only">{money(year, c.currency)}</span>
+              {money(year, c.currency)}
             </span>
           </div>
           <div className="mt-1.5 h-2.5 overflow-hidden rounded-full bg-line/70" aria-hidden="true">
-            <div className={`animate-fill h-full w-full rounded-full ${tone.dot}`} style={{ animationDelay: "150ms" }} />
+            <div className={`h-full w-full rounded-full ${tone.dot}`} />
           </div>
         </div>
       </div>
       {!same ? (
         <p className="mt-3 text-xs text-muted">
-          {seen > 0 ? (
-            <>
-              About <span className="num font-semibold text-fg">{(year / seen).toFixed(year / seen >= 10 ? 0 : 1)}×</span> the
-              price on the page, estimated at the listed price.
-            </>
-          ) : (
-            "Estimated at the listed price."
-          )}
+          <span className="num font-semibold text-fg">
+            {priceWords(money(seen, c.currency), c.recurring !== null ? c.billing_period : null)}
+          </span>{" "}
+          on the page.{" "}
+          <span className="num font-semibold text-fg">
+            {c.first_year_is_minimum ? "At least " : ""}
+            {money(year, c.currency)}
+          </span>{" "}
+          in the first year, estimated at the listed price.
         </p>
       ) : (
         <p className="mt-3 text-xs text-muted">One payment — the price on the page is the whole cost.</p>
@@ -292,6 +291,56 @@ export function VerdictCard({
   const toast = useToast();
   const [approved, setApproved] = useState(false);
   const [approving, setApproving] = useState(false);
+  const [declined, setDeclined] = useState(false);
+  const [bought, setBought] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [rules, setRules] = useState<Rules | null>(null);
+
+  useEffect(() => {
+    let live = true;
+    fetch("/api/rules", { cache: "no-store" })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((j: { rules?: Rules } | null) => {
+        if (live && j?.rules) setRules(j.rules);
+      })
+      .catch(() => {});
+    return () => {
+      live = false;
+    };
+  }, []);
+
+  async function record(url: string, body: unknown): Promise<boolean> {
+    setBusy(true);
+    try {
+      const res = await fetch(url, {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify(body),
+      });
+      const json = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(json.error ?? `HTTP ${res.status}`);
+      return true;
+    } catch (e) {
+      toast(e instanceof Error ? e.message : "Couldn't record that", "error");
+      return false;
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function decline() {
+    if (await record("/api/log/decline", { id: result.id, declined: true })) {
+      setDeclined(true);
+      toast("Recorded: you decided not to buy this");
+    }
+  }
+
+  async function markBought() {
+    if (await record("/api/log/purchase", { id: result.id, bought: true })) {
+      setBought(true);
+      toast("Marked as bought: counted in “Confirmed this month” on Activity");
+    }
+  }
   const tone = TONE[result.decision];
   const c = result.costs;
   const reasons = [...result.reasons].sort((a, b) => ORDER[a.severity] - ORDER[b.severity]);
@@ -351,7 +400,7 @@ export function VerdictCard({
   const primaryIsReminder = trialDays > 0;
 
   return (
-    <article className="card animate-rise scroll-mt-24 overflow-hidden shadow-lift" aria-labelledby="verdict-title">
+    <article className="card scroll-mt-24 overflow-hidden shadow-lift" aria-labelledby="verdict-title">
       <header className={`relative border-b px-5 pb-6 pt-6 sm:px-7 ${tone.box}`}>
         <div className="flex flex-wrap items-start justify-between gap-x-6 gap-y-3">
           <div className="min-w-0 flex-1">
@@ -420,7 +469,7 @@ export function VerdictCard({
           ) : (
             <ul className="divide-y divide-line">
               {reasons.map((r, i) => (
-                <ReasonRow key={`${r.rule}-${i}`} reason={r} index={i} />
+                <ReasonRow key={`${r.rule}-${i}`} reason={r} result={result} rules={rules} />
               ))}
             </ul>
           )}
@@ -456,16 +505,24 @@ export function VerdictCard({
               Check another
             </button>
           ) : null}
-          {result.decision !== "ALLOW" && result.id ? (
-            <button
-              type="button"
-              className="btn btn-ghost sm:ml-auto"
-              onClick={approve}
-              disabled={approving || approved}
-              aria-live="polite"
-            >
-              {approved ? "Approved anyway ✓" : approving ? "Recording…" : "Approve anyway"}
-            </button>
+          {result.id ? (
+            <div className="flex flex-wrap items-center gap-2 sm:ml-auto" aria-live="polite">
+              {result.decision !== "ALLOW" && !declined ? (
+                <button type="button" className="btn btn-ghost" onClick={approve} disabled={approving || approved || busy}>
+                  {approved ? "Approved anyway ✓" : approving ? "Recording…" : "Approve anyway"}
+                </button>
+              ) : null}
+              {result.decision !== "ALLOW" && !approved ? (
+                <button type="button" className="btn btn-secondary" onClick={decline} disabled={declined || busy}>
+                  {declined ? "Not buying ✓" : "Don’t buy"}
+                </button>
+              ) : null}
+              {result.decision === "ALLOW" || approved ? (
+                <button type="button" className="btn btn-secondary" onClick={markBought} disabled={bought || busy}>
+                  {bought ? "Bought ✓" : "I bought this"}
+                </button>
+              ) : null}
+            </div>
           ) : null}
         </div>
         <p className="text-xs text-subtle">

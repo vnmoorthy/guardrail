@@ -19,7 +19,7 @@ test("home loads with hero, checker, replay and example cards", async ({ page })
   for (const title of Object.values(CHIPS)) {
     const chip = page.getByRole("button", { name: chipName(title) });
     await expect(chip).toBeVisible();
-    await expect(chip).toContainText("See what it hides");
+    await expect(chip).toContainText("See the check");
   }
   // The checkpoint scene is labelled as a replay of a real check.
   await expect(page.getByRole("figure", { name: /Replay of a real check/ })).toBeVisible();

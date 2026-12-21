@@ -254,6 +254,17 @@ export function RulesForm() {
     void load();
   }, []);
 
+  // "Change rule" links from a verdict (/rules#rule-budget): the form loads
+  // after the page, so scroll to and focus that rule once it is rendered.
+  const ready = draft !== null;
+  useEffect(() => {
+    if (!ready || !window.location.hash) return;
+    const el = document.getElementById(decodeURIComponent(window.location.hash.slice(1)));
+    if (!el) return;
+    el.scrollIntoView({ block: "center" });
+    if (el.matches("input, button, select, textarea, [tabindex]")) (el as HTMLElement).focus({ preventScroll: true });
+  }, [ready]);
+
   const { rules: valid, errors } = useMemo(() => (draft ? validate(draft) : { errors: {} as Errors }), [draft]);
   const dirty = Boolean(
     draft && saved && (valid ? JSON.stringify(formPart(valid)) !== JSON.stringify(formPart(saved)) : true)
@@ -479,7 +490,7 @@ export function RulesForm() {
               </div>
             </div>
 
-            <fieldset className="grid gap-3 py-6 sm:grid-cols-[1fr_16rem] sm:items-start sm:gap-8">
+            <fieldset id="rule-subscriptions" className="grid scroll-mt-24 gap-3 py-6 sm:grid-cols-[1fr_16rem] sm:items-start sm:gap-8">
               <div>
                 <legend className="font-semibold">Subscriptions</legend>
                 <p className="mt-1 text-sm leading-relaxed text-muted">
