@@ -250,9 +250,9 @@ export function ConnectGuide({
             <p className="text-muted">Run this once in a terminal. It adds Guardrail as an MCP server for Claude Code.</p>
             <CopyBlock label="Terminal" code={claudeCode} />
             <p className="text-sm text-muted">
-              Check it with {code("claude mcp list")} — Guardrail should show as connected. The agent gets five tools:{" "}
+              Check it with {code("claude mcp list")} — Guardrail should show as connected. The agent gets six tools:{" "}
               {code("check_purchase")}, {code("compare_options")}, {code("get_rules")}, {code("update_rule")} (stricter
-              only) and {code("purchase_log")}.
+              only), {code("pause_agent_purchases")} (pause only) and {code("purchase_log")}.
             </p>
           </div>
 

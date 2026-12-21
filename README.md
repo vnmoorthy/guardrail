@@ -73,9 +73,9 @@ you ask.
 
 ### 2. MCP server (Claude Code, Claude Desktop, any MCP client)
 
-Tools: `check_purchase(url | page_text, intent, max_price_usd?)`,
+Six tools: `check_purchase(url | page_text, intent, max_price_usd?)`,
 `compare_options(urls[], intent)`, `get_rules`, `update_rule(name, value)` (stricter only: an agent
-can't loosen your rules), `purchase_log`. The tool descriptions tell agents to call Guardrail before
+can't loosen your rules), `pause_agent_purchases` (an agent can pause, never resume), `purchase_log`. The tool descriptions tell agents to call Guardrail before
 completing any purchase, subscription or booking, and to stop and show the reasons on Ask me or
 Block. MCP checks land in the same activity log (source "AI agent").
 
@@ -342,7 +342,7 @@ src/
     extract.ts        page fetch, readable-text extraction, LLM trimming
     store.ts          atomic JSON store for rules and activity log
     ics.ts            trial reminder .ics generation
-mcp/server.ts     MCP server (stdio) with five tools
+mcp/server.ts     MCP server (stdio) with six tools
 extension/        Chrome MV3 extension (popup, on-page reminder, options, store assets)
 examples/         verbatim pricing/terms excerpts of three public pages for the demo
 scripts/          demo.ts, bench.ts, mcp-smoke.ts
