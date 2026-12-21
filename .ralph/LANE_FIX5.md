@@ -1,0 +1,5 @@
+Tiny fix for the experimental hook in **Guardrail**. SCOPE: hooks/, scripts/install-hook.mjs, tests/hook.test.ts, README.md (one short "Enforce (experimental)" paragraph). 10 minutes, failing-first test, no questions, push or publish; never edit ~/.claude or the owner's settings.
+1. A missing data/rules.json is normal for a new user (defaults apply, nothing is paused) and must not deny an ALLOWed purchase. A file that exists but can't be parsed still denies. A missing activity log still denies (no check has happened).
+2. The deny reason should name the store when known and end with what to do: call check_purchase, or show the user the verdict and wait for them to press "Approve anyway" in Guardrail.
+3. README: say plainly it is experimental, works with Claude Code only, recognises purchases by the wording of the action, and was tried with a live Claude Code session against a fake shop on Dec 20, 2026: an unchecked purchase click was stopped. Don't claim more.
+Run npm test and npm run typecheck. Commit with `git commit -m "..." -- <paths>`.
