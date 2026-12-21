@@ -34,3 +34,30 @@ jobs:
       - run: npm test
       - run: npm run build
       - run: npm run package:extension
+
+  docker:
+    name: Docker image builds and answers /api/health (no key)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@08eba0b27e820071cde6df949e0beb9ba4906955 # v4.3.0
+        with:
+          persist-credentials: false
+      - name: Build the image
+        run: docker build -t guardrail:ci .
+      - name: Start it without a key on 127.0.0.1:3000
+        run: docker run -d --name guardrail -p 127.0.0.1:3000:3000 guardrail:ci
+      - name: Check /api/health answers
+        run: |
+          for i in $(seq 1 30); do
+            if body=$(curl -fsS http://127.0.0.1:3000/api/health); then
+              echo "$body"
+              echo "$body" | grep -q '"ok":true' && echo "$body" | grep -q '"keyConfigured":false' && exit 0
+            fi
+            sleep 2
+          done
+          docker logs guardrail
+          exit 1
+      - name: Stop the container
+        if: always()
+        run: docker rm -f guardrail || true
