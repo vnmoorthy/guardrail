@@ -1,0 +1,235 @@
+{
+  "generated_at": "2026-12-21T02:54:16.168Z",
+  "prices_read_on": "2026-12-20",
+  "model": "accounts/fireworks/routers/glm-5p3-flash-ultrafast",
+  "runs_per_example": 5,
+  "runs_ok": 15,
+  "runs_failed": 0,
+  "prices_usd_per_1m_tokens": {
+    "fireworks": {
+      "accounts/fireworks/routers/glm-5p3-flash-ultrafast": {
+        "label": "GLM 5.3 Flash Ultra-fast",
+        "input": 0.15,
+        "cached_input": 0.03,
+        "output": 0.5,
+        "source": "`nexus model list`"
+      },
+      "accounts/fireworks/models/glm-5p3-flash": {
+        "label": "GLM 5.3 Flash",
+        "input": 0.15,
+        "cached_input": 0.03,
+        "output": 0.5,
+        "source": "`nexus model list`; https://fireworks.ai/models/fireworks/glm-5p3-flash"
+      }
+    },
+    "comparison": {
+      "label": "Claude Opus 5.5",
+      "input": 4,
+      "cached_input": null,
+      "output": 20,
+      "source": "https://platform.claude.com/docs/en/about-claude/pricing"
+    }
+  },
+  "per_example": [
+    {
+      "label": "01-annual-contract-adt-monitoring",
+      "runs": 5,
+      "input_tokens": 1839,
+      "cached_tokens": 0,
+      "output_tokens": 444,
+      "usd_per_check": 0.00049805,
+      "opus_usd_per_check": 0.016243999999999998,
+      "times_cheaper": 32.6
+    },
+    {
+      "label": "02-free-trial-coursera-plus",
+      "runs": 5,
+      "input_tokens": 2051,
+      "cached_tokens": 2048,
+      "output_tokens": 520,
+      "usd_per_check": 0.00032189,
+      "opus_usd_per_check": 0.018604000000000002,
+      "times_cheaper": 32.8
+    },
+    {
+      "label": "03-one-time-purchase-pragprog",
+      "runs": 5,
+      "input_tokens": 1859,
+      "cached_tokens": 0,
+      "output_tokens": 348,
+      "usd_per_check": 0.00045295,
+      "opus_usd_per_check": 0.014400000000000001,
+      "times_cheaper": 31.8
+    }
+  ],
+  "overall": {
+    "label": "all checks",
+    "runs": 15,
+    "input_tokens": 1916,
+    "cached_tokens": 683,
+    "output_tokens": 438,
+    "usd_per_check": 0.0004242966666666667,
+    "opus_usd_per_check": 0.016416000000000004,
+    "times_cheaper": 32.4,
+    "fireworks": {
+      "per_1k": 0.4242966666666667,
+      "per_1m": 424.2966666666667
+    },
+    "opus": {
+      "per_1k": 16.416000000000004,
+      "per_1m": 16416.000000000004
+    }
+  },
+  "runs": [
+    {
+      "example": "01-annual-contract-adt-monitoring",
+      "run": 1,
+      "model": "accounts/fireworks/routers/glm-5p3-flash-ultrafast",
+      "input_tokens": 1839,
+      "cached_tokens": 0,
+      "output_tokens": 444,
+      "usd": 0.00049785,
+      "opus_usd": 0.016236
+    },
+    {
+      "example": "01-annual-contract-adt-monitoring",
+      "run": 2,
+      "model": "accounts/fireworks/routers/glm-5p3-flash-ultrafast",
+      "input_tokens": 1839,
+      "cached_tokens": 0,
+      "output_tokens": 445,
+      "usd": 0.0004983499999999999,
+      "opus_usd": 0.016256
+    },
+    {
+      "example": "01-annual-contract-adt-monitoring",
+      "run": 3,
+      "model": "accounts/fireworks/routers/glm-5p3-flash-ultrafast",
+      "input_tokens": 1839,
+      "cached_tokens": 0,
+      "output_tokens": 444,
+      "usd": 0.00049785,
+      "opus_usd": 0.016236
+    },
+    {
+      "example": "01-annual-contract-adt-monitoring",
+      "run": 4,
+      "model": "accounts/fireworks/routers/glm-5p3-flash-ultrafast",
+      "input_tokens": 1839,
+      "cached_tokens": 0,
+      "output_tokens": 444,
+      "usd": 0.00049785,
+      "opus_usd": 0.016236
+    },
+    {
+      "example": "01-annual-contract-adt-monitoring",
+      "run": 5,
+      "model": "accounts/fireworks/routers/glm-5p3-flash-ultrafast",
+      "input_tokens": 1839,
+      "cached_tokens": 0,
+      "output_tokens": 445,
+      "usd": 0.0004983499999999999,
+      "opus_usd": 0.016256
+    },
+    {
+      "example": "02-free-trial-coursera-plus",
+      "run": 1,
+      "model": "accounts/fireworks/routers/glm-5p3-flash-ultrafast",
+      "input_tokens": 2051,
+      "cached_tokens": 2048,
+      "output_tokens": 517,
+      "usd": 0.00032039,
+      "opus_usd": 0.018544
+    },
+    {
+      "example": "02-free-trial-coursera-plus",
+      "run": 2,
+      "model": "accounts/fireworks/routers/glm-5p3-flash-ultrafast",
+      "input_tokens": 2051,
+      "cached_tokens": 2048,
+      "output_tokens": 532,
+      "usd": 0.00032789,
+      "opus_usd": 0.018844
+    },
+    {
+      "example": "02-free-trial-coursera-plus",
+      "run": 3,
+      "model": "accounts/fireworks/routers/glm-5p3-flash-ultrafast",
+      "input_tokens": 2051,
+      "cached_tokens": 2048,
+      "output_tokens": 517,
+      "usd": 0.00032039,
+      "opus_usd": 0.018544
+    },
+    {
+      "example": "02-free-trial-coursera-plus",
+      "run": 4,
+      "model": "accounts/fireworks/routers/glm-5p3-flash-ultrafast",
+      "input_tokens": 2051,
+      "cached_tokens": 2048,
+      "output_tokens": 517,
+      "usd": 0.00032039,
+      "opus_usd": 0.018544
+    },
+    {
+      "example": "02-free-trial-coursera-plus",
+      "run": 5,
+      "model": "accounts/fireworks/routers/glm-5p3-flash-ultrafast",
+      "input_tokens": 2051,
+      "cached_tokens": 2048,
+      "output_tokens": 517,
+      "usd": 0.00032039,
+      "opus_usd": 0.018544
+    },
+    {
+      "example": "03-one-time-purchase-pragprog",
+      "run": 1,
+      "model": "accounts/fireworks/routers/glm-5p3-flash-ultrafast",
+      "input_tokens": 1859,
+      "cached_tokens": 0,
+      "output_tokens": 356,
+      "usd": 0.00045684999999999996,
+      "opus_usd": 0.014556
+    },
+    {
+      "example": "03-one-time-purchase-pragprog",
+      "run": 2,
+      "model": "accounts/fireworks/routers/glm-5p3-flash-ultrafast",
+      "input_tokens": 1859,
+      "cached_tokens": 0,
+      "output_tokens": 356,
+      "usd": 0.00045684999999999996,
+      "opus_usd": 0.014556
+    },
+    {
+      "example": "03-one-time-purchase-pragprog",
+      "run": 3,
+      "model": "accounts/fireworks/routers/glm-5p3-flash-ultrafast",
+      "input_tokens": 1859,
+      "cached_tokens": 0,
+      "output_tokens": 343,
+      "usd": 0.00045034999999999997,
+      "opus_usd": 0.014296
+    },
+    {
+      "example": "03-one-time-purchase-pragprog",
+      "run": 4,
+      "model": "accounts/fireworks/routers/glm-5p3-flash-ultrafast",
+      "input_tokens": 1859,
+      "cached_tokens": 0,
+      "output_tokens": 343,
+      "usd": 0.00045034999999999997,
+      "opus_usd": 0.014296
+    },
+    {
+      "example": "03-one-time-purchase-pragprog",
+      "run": 5,
+      "model": "accounts/fireworks/routers/glm-5p3-flash-ultrafast",
+      "input_tokens": 1859,
+      "cached_tokens": 0,
+      "output_tokens": 343,
+      "usd": 0.00045034999999999997,
+      "opus_usd": 0.014296
+    }
+  ]
+}

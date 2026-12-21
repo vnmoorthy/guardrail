@@ -32,7 +32,8 @@
     "setup": "node scripts/setup.mjs",
     "install:hook": "node scripts/install-hook.mjs",
     "doctor": "node scripts/doctor.mjs",
-    "package:extension": "node scripts/package-extension.mjs"
+    "package:extension": "node scripts/package-extension.mjs",
+    "savings": "tsx scripts/savings.ts"
   },
   "dependencies": {
     "@modelcontextprotocol/sdk": "^1.12.0",
