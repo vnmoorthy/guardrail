@@ -14,13 +14,14 @@ const PurchaseSchema = z
 
 /**
  * "I bought this" (bought: true) or undo (false) on a check. Only the user
- * may say what they bought: the web app and the Guardrail extension; any
- * other client (an agent with a shell) needs the owner token.
+ * may say what they bought: the web app (same origin), or any other client
+ * with the owner token. A chrome-extension Origin gets no exemption: any
+ * installed extension can send one.
  */
 export async function POST(request: Request) {
   try {
     const kind = assertTrustedRequest(request, { json: true, extension: true });
-    if (kind !== "extension") await assertOwner(request, kind);
+    await assertOwner(request, kind);
     const parsed = PurchaseSchema.safeParse(await readJson(request));
     if (!parsed.success) throw new GuardrailError("bad_input", describeIssues(parsed.error.issues));
     const entry = await markPurchased(parsed.data.id, parsed.data.bought);

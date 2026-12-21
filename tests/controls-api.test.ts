@@ -47,13 +47,22 @@ async function aCheck(price = 20) {
 }
 
 describe("POST /api/log/purchase", () => {
-  it("lets the app and the extension mark a purchase, and undo it", async () => {
+  it("lets the app mark a purchase, and undo it", async () => {
     const c = await aCheck(20);
     let res = await purchasePost(post("/api/log/purchase", { id: c.id, bought: true }, APP));
     expect(res.status).toBe(200);
-    res = await purchasePost(post("/api/log/purchase", { id: c.id, bought: false }, EXT));
+    res = await purchasePost(post("/api/log/purchase", { id: c.id, bought: false }, APP));
     expect(res.status).toBe(200);
     expect((await readLog())[0].purchased_at).toBeNull();
+  });
+  it("gives a chrome-extension Origin no exemption: owner token required (sec2 #1)", async () => {
+    const c = await aCheck(20);
+    expect((await purchasePost(post("/api/log/purchase", { id: c.id, bought: true }, EXT))).status).toBe(403);
+    expect((await readLog())[0].purchased_at ?? null).toBeNull();
+    const ok = await purchasePost(
+      post("/api/log/purchase", { id: c.id, bought: true }, { ...EXT, "x-guardrail-token": await ownerToken() })
+    );
+    expect(ok.status).toBe(200);
   });
   it("refuses an agent with a shell unless it has the owner token", async () => {
     const c = await aCheck();
@@ -130,6 +139,30 @@ describe("PUT /api/rules with spending controls", () => {
     expect((await rulesPut(post("/api/rules", { ...six, monthly_total_usd: null }, SCRIPT, "PUT"))).status).toBe(403);
     expect((await rulesPut(post("/api/rules", { ...six, monthly_total_usd: null }, APP, "PUT"))).status).toBe(200);
     expect((await loadRules()).monthly_total_usd).toBeNull();
+  });
+});
+
+describe("POST /api/check while agent buying is paused (sec2 #10)", () => {
+  it("treats a non-browser client as an agent unless it sends the owner token", async () => {
+    await mutateRules((r) => ({ ...r, agent_purchases_paused: true }));
+    const res = await checkPost(post("/api/check", { url: "https://example.com/p", source: "web" }, SCRIPT));
+    expect(res.status).toBe(200);
+    const json = await res.json();
+    expect(json.decision).toBe("BLOCK");
+    expect(json.reasons[0].rule).toBe("agent_purchases_paused");
+  });
+  it("lets the owner token through to the normal check", async () => {
+    await mutateRules((r) => ({ ...r, agent_purchases_paused: true, blocked_stores: ["example.com"] }));
+    const res = await checkPost(
+      post("/api/check", { url: "https://example.com/p" }, { "x-guardrail-token": await ownerToken() })
+    );
+    const json = await res.json();
+    expect(json.reasons[0].rule).toBe("blocked_stores");
+  });
+  it("does not pause the web app", async () => {
+    await mutateRules((r) => ({ ...r, agent_purchases_paused: true, blocked_stores: ["example.com"] }));
+    const json = await (await checkPost(post("/api/check", { url: "https://example.com/p" }, APP))).json();
+    expect(json.reasons[0].rule).toBe("blocked_stores");
   });
 });
 

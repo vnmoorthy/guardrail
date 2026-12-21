@@ -282,8 +282,13 @@ const EMPTY_EXTRACTION: Extraction = {
 export const NO_MODEL = "none (stopped by your rules before reading the page)";
 
 /** Why this check must stop before reading the page, or null. Pure. */
-export function precheckReason(req: Pick<CheckRequest, "url">, source: CheckSource, rules: Rules): Reason | null {
-  if (source === "mcp" && rules.agent_purchases_paused) {
+export function precheckReason(
+  req: Pick<CheckRequest, "url">,
+  source: CheckSource,
+  rules: Rules,
+  agent = false
+): Reason | null {
+  if ((agent || source === "mcp") && rules.agent_purchases_paused) {
     return { rule: "agent_purchases_paused", severity: "block", message: PAUSED_MESSAGE, evidence: null };
   }
   const store = storeOfUrl(req.url);
@@ -297,11 +302,11 @@ export function precheckReason(req: Pick<CheckRequest, "url">, source: CheckSour
  */
 export async function precheck(
   req: CheckRequest,
-  opts: { source?: CheckSource; log?: boolean } = {}
+  opts: { source?: CheckSource; log?: boolean; agent?: boolean } = {}
 ): Promise<CheckResult | null> {
   const start = Date.now();
   const source = opts.source ?? req.source ?? "web";
-  const reason = precheckReason(req, source, await loadRules());
+  const reason = precheckReason(req, source, await loadRules(), opts.agent);
   if (!reason) return null;
   let site: string | undefined;
   let url: string | undefined;

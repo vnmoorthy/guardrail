@@ -108,6 +108,17 @@ export async function assertOwner(request: Request, kind: ClientKind): Promise<v
   }
 }
 
+/** True when the request carries the valid owner token (never throws). */
+export async function hasOwnerToken(request: Request): Promise<boolean> {
+  const sent = request.headers.get(OWNER_TOKEN_HEADER) ?? "";
+  if (!sent) return false;
+  try {
+    return safeEqual(sent, await ownerToken());
+  } catch {
+    return false;
+  }
+}
+
 function safeEqual(a: string, b: string): boolean {
   const x = Buffer.from(a);
   const y = Buffer.from(b);
