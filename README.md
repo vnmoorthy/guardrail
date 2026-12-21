@@ -283,6 +283,29 @@ Raw data: [`docs/benchmark.json`](docs/benchmark.json) · full write-up:
 [`docs/BENCHMARK.md`](docs/BENCHMARK.md). Live runs vary: `npm run demo` on 2026-12-20 took
 461–827 ms per example.
 
+## What a check costs
+
+![Cost per 1,000 checks: $0.42 on Fireworks, $16.42 for the same tokens on Claude Opus 5.5](docs/savings.png)
+
+`npm run savings` ran the three saved examples 5 times each against the live model (15 of 15 runs
+succeeded) and priced the token counts Fireworks reports. Each check's cost includes every billed attempt,
+retries and fallback included.
+
+| | Per check (mean) | Per 1,000 checks | Per 1,000,000 checks |
+| --- | ---: | ---: | ---: |
+| Fireworks, GLM 5.3 Flash Ultra-fast (1,916 input tokens, 683 of them cached; 438 output) | $0.00042 | $0.42 | $424 |
+| The same tokens on Claude Opus 5.5 | $0.016 | $16.42 | $16,416 |
+
+With every input token at the normal input rate on both sides (so our caching doesn't inflate it), the
+same tokens cost about 32x more on Opus 5.5. List prices read 2026-12-20: GLM 5.3 Flash (both
+variants) $0.15 input, $0.03 cached input, $0.50 output per 1M tokens; Claude Opus 5.5 $4 input, $20
+output. Each verdict card shows its own check's cost in one line, and the Activity page totals them.
+
+**Limits:** these are list prices, not an invoice. Same token counts are assumed, though Claude's
+tokenizer produces more tokens for the same text, so the real Opus cost would likely be higher. We did
+not run the checks on Opus or compare its quality. It is the model cost only. Method, prices, sources and
+raw numbers: [`docs/SAVINGS.md`](docs/SAVINGS.md), [`docs/savings.json`](docs/savings.json).
+
 ## Models
 
 - Term extraction: `accounts/fireworks/routers/glm-5p3-flash-ultrafast` on Fireworks
@@ -359,6 +382,7 @@ whatever `source` it claims, unless it sends the owner token.
 | `npm run package:extension` | Zips `extension/` (without `tools/` and `store/`) to `dist/guardrail-extension-<version>.zip` | runs in CI |
 | `npm run demo` | Runs the three saved examples through the full pipeline and prints a verdict table | 3/3 expected |
 | `npm run mcp:smoke` | Starts the MCP server over stdio and calls its tools (live model calls) | passes |
+| `npm run savings` | Runs the three saved examples 5 times each (live) and writes the cost per check on Fireworks and for the same tokens on Claude Opus 5.5 to `docs/savings.json` and `docs/SAVINGS.md`; `npx tsx scripts/savings-chart.ts` redraws `docs/savings.png` | 15/15 runs, $0.00042 per check |
 
 - **Browser e2e:** Playwright specs in `tests/e2e/` (home, example chips, verdict actions, rules,
   spending controls, activity, pages, 390px mobile). They call the live model, so they are not in
