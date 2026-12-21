@@ -9,6 +9,7 @@
  * Only purchases the user confirmed ("I bought this") are counted. Nothing
  * here knows what was really spent, so nothing here may call it "spent".
  */
+import { getDomain } from "tldts";
 import { GuardrailError } from "./errors";
 import { formatAmount } from "./rules-engine";
 import { appendLog, loadRules, readLog, type LogEntry } from "./store";
@@ -26,32 +27,64 @@ import {
 
 /* ---------- Stores ---------- */
 
-/** Second-level suffixes under which the registrable domain has three labels (example.co.uk). */
-const MULTI_LABEL_SUFFIXES = new Set([
-  "co.uk", "org.uk", "me.uk", "ltd.uk", "plc.uk", "ac.uk", "gov.uk", "net.uk",
-  "com.au", "net.au", "org.au", "edu.au", "gov.au",
-  "co.nz", "org.nz", "net.nz",
-  "co.jp", "ne.jp", "or.jp",
-  "co.in", "net.in", "org.in", "firm.in",
-  "com.br", "com.mx", "com.ar", "com.cn", "com.hk", "com.sg", "com.tw", "com.tr", "com.my", "com.ph",
-  "co.za", "co.kr", "co.il", "co.id", "co.th",
-]);
-
 const IPV4 = /^\d{1,3}(?:\.\d{1,3}){3}$/;
 
+/** Lower-case hostname without a trailing dot, or "" for anything that isn't a DNS name. */
+function cleanHost(hostname: string): string {
+  const h = hostname.trim().toLowerCase().replace(/\.$/, "");
+  if (!h || h.includes(":") || h.startsWith("[") || IPV4.test(h)) return "";
+  const labels = h.split(".");
+  if (labels.length < 2 || labels.some((l) => !l || !/^[a-z0-9-]+$/.test(l))) return "";
+  return h;
+}
+
 /**
- * The registrable domain of a hostname: "shop.adt.com" → "adt.com",
- * "www.example.co.uk" → "example.co.uk". null for IP addresses, single labels
- * and bare public suffixes. Exact-label based, so "adt.com.evil.io" → "evil.io".
+ * The registrable domain of a hostname from the Public Suffix List, private
+ * domains included (tldts): "shop.adt.com" → "adt.com", "www.example.co.uk"
+ * → "example.co.uk", "alice.myshopify.com" → "alice.myshopify.com" (each
+ * Shopify shop is its own store), "x.com.co" → "x.com.co". null for IP
+ * addresses, single labels and bare public suffixes ("myshopify.com", "co.uk").
+ * Exact-label based, so "adt.com.evil.io" → "evil.io".
  */
 export function registrableDomain(hostname: string): string | null {
-  const h = hostname.trim().toLowerCase().replace(/\.$/, "");
-  if (!h || h.includes(":") || h.startsWith("[") || IPV4.test(h)) return null;
-  const labels = h.split(".");
-  if (labels.length < 2 || labels.some((l) => !l || !/^[a-z0-9-]+$/.test(l))) return null;
-  const last2 = labels.slice(-2).join(".");
-  if (MULTI_LABEL_SUFFIXES.has(last2)) return labels.length >= 3 ? labels.slice(-3).join(".") : null;
-  return last2;
+  const h = cleanHost(hostname);
+  if (!h) return null;
+  return getDomain(h, { allowPrivateDomains: true }) || null;
+}
+
+/** Hostname of a URL ("" when it can't be parsed). */
+export function hostOfUrl(url: string | null | undefined): string {
+  if (!url) return "";
+  try {
+    return cleanHost(new URL(url).hostname);
+  } catch {
+    return "";
+  }
+}
+
+/**
+ * The blocked-list entry this host falls under, or null. Matches the host's
+ * registrable domain, and (for lists saved before private suffixes were
+ * understood) any entry the host is under, so an old "myshopify.com" entry
+ * still blocks every shop. Blocking errs on the side of matching.
+ */
+export function blockedEntryFor(host: string, rules: Pick<Rules, "blocked_stores">): string | null {
+  const h = cleanHost(host);
+  if (!h) return null;
+  for (const d of rules.blocked_stores ?? []) {
+    if (h === d || h.endsWith(`.${d}`)) return d;
+  }
+  return null;
+}
+
+/**
+ * True when this host's store is on the trusted list. Trust matches only a
+ * real registrable domain: an old entry that is a bare shared suffix
+ * ("myshopify.com") trusts nothing.
+ */
+export function isTrustedHost(host: string, rules: Pick<Rules, "trusted_stores">): boolean {
+  const store = registrableDomain(host);
+  return !!store && (rules.trusted_stores ?? []).includes(store);
 }
 
 /** The store (registrable domain) of a page URL, or null. */
@@ -174,14 +207,17 @@ export function applyControlsTo(
 ): { decision: Decision; reasons: Reason[] } {
   let reasons = [...input.reasons];
   let decision = input.decision;
+  // input.url is the FINAL page after redirects.
   const store = storeOfUrl(input.url);
+  const host = hostOfUrl(input.url);
+  const blocked = host ? blockedEntryFor(host, rules) : null;
 
-  if (store && rules.blocked_stores?.includes(store)) {
-    reasons.unshift(blockedStoreReason(store));
+  if (blocked) {
+    reasons.unshift(blockedStoreReason(blocked));
   }
 
   // Trusted: never skips the terms check, only softens "ask before subscribing".
-  if (store && rules.trusted_stores?.includes(store)) {
+  if (store && !blocked && isTrustedHost(host, rules)) {
     const before = reasons;
     reasons = reasons.map((r) =>
       r.rule === "allow_subscriptions" && r.severity === "ask"
@@ -291,8 +327,15 @@ export function precheckReason(
   if ((agent || source === "mcp") && rules.agent_purchases_paused) {
     return { rule: "agent_purchases_paused", severity: "block", message: PAUSED_MESSAGE, evidence: null };
   }
-  const store = storeOfUrl(req.url);
-  if (store && rules.blocked_stores?.includes(store)) return blockedStoreReason(store);
+  return blockedHopReason(req.url ? [req.url] : [], rules);
+}
+
+/** BLOCK reason when any page visited (the link and every redirect hop) is a blocked store. */
+export function blockedHopReason(urls: string[], rules: Rules): Reason | null {
+  for (const u of urls) {
+    const entry = blockedEntryFor(hostOfUrl(u), rules);
+    if (entry) return blockedStoreReason(entry);
+  }
   return null;
 }
 
@@ -308,6 +351,18 @@ export async function precheck(
   const source = opts.source ?? req.source ?? "web";
   const reason = precheckReason(req, source, await loadRules(), opts.agent);
   if (!reason) return null;
+  return stoppedResult(req, reason, source, start, opts.log);
+}
+
+/** A BLOCK made without reading the page (no model call), logged like any check. */
+export async function stoppedResult(
+  req: Pick<CheckRequest, "url" | "intent">,
+  reason: Reason,
+  source: CheckSource,
+  start: number,
+  log?: boolean
+): Promise<CheckResult> {
+  const opts = { log };
   let site: string | undefined;
   let url: string | undefined;
   if (req.url) {

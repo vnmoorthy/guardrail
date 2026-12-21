@@ -1,4 +1,4 @@
-import { applyControls } from "./controls";
+import { applyControls, blockedHopReason, stoppedResult } from "./controls";
 import { ensureEnv } from "./env";
 import { GuardrailError, isGuardrailError } from "./errors";
 import { fetchPage, htmlToReadableText, trimForLlm } from "./extract";
@@ -58,13 +58,49 @@ export async function runCheck(
   req: CheckRequest,
   opts: { log?: boolean; source?: CheckSource } = {}
 ): Promise<CheckResult> {
+  try {
+    return await runCheckInner(req, opts);
+  } catch (err) {
+    if (err instanceof StopCheck) return err.result;
+    throw err;
+  }
+}
+
+/** Thrown to end a check early with a finished (BLOCK) result. */
+class StopCheck extends Error {
+  constructor(readonly result: CheckResult) {
+    super("stopped by rules");
+  }
+}
+
+async function runCheckInner(
+  req: CheckRequest,
+  opts: { log?: boolean; source?: CheckSource }
+): Promise<CheckResult> {
   const start = Date.now();
   ensureEnv();
   const source = opts.source ?? req.source ?? "web";
   const supplied = req.pageText?.trim() ?? "";
 
+  // Every URL the fetch visited (link + redirects). A blocked store anywhere
+  // on the way is a BLOCK before the model is called; trust, the site shown
+  // and the log use only the final page.
+  const hops: string[] = [];
+  const stopIfBlockedHop = async () => {
+    const reason = blockedHopReason(hops, await loadRules());
+    if (reason) {
+      const last = hops[hops.length - 1];
+      throw new StopCheck(await stoppedResult({ url: last, intent: req.intent }, reason, source, start, opts.log));
+    }
+  };
   const fetchText = async (url: string) => {
-    const text = htmlToReadableText(await fetchPage(url));
+    let html: string;
+    try {
+      html = await fetchPage(url, { hops });
+    } finally {
+      await stopIfBlockedHop();
+    }
+    const text = htmlToReadableText(html);
     if (!text) {
       throw new GuardrailError(
         "fetch_failed",
@@ -117,15 +153,17 @@ export async function runCheck(
     if (decision === "ALLOW") decision = "ASK";
   }
   const costs = computeCosts(extraction);
+  // The page actually judged: the last redirect hop when the URL was fetched.
+  const finalUrl = hops.length > 0 && !fromAgent ? hops[hops.length - 1] : req.url;
   // Spending controls (monthly total, stores, bought before): src/lib/controls.ts.
   try {
-    ({ decision, reasons } = await applyControls({ decision, reasons, costs, url: req.url }));
+    ({ decision, reasons } = await applyControls({ decision, reasons, costs, url: finalUrl }));
   } catch {
     console.error("Guardrail: could not apply spending controls");
   }
   const latency_ms = Date.now() - start;
-  const site = fromAgent ? AGENT_TEXT_LABEL : hostOf(req.url);
-  const url = fromAgent ? undefined : req.url;
+  const site = fromAgent ? AGENT_TEXT_LABEL : hostOf(finalUrl);
+  const url = fromAgent ? undefined : finalUrl;
 
   let id = "";
   if (opts.log !== false) {
@@ -190,7 +228,7 @@ async function analyse(pageText: string, req: CheckRequest): Promise<Analysis> {
   const { text, trimmed } = trimForLlm(pageText);
   const llm = await extractTerms(text, req.intent);
   const rules = await loadRules();
-  const checked = applyEvidenceCheck(normaliseExtraction(llm.extraction), pageText, rules, req.max_price_usd);
+  const checked = applyEvidenceCheck(normaliseExtraction(llm.extraction, pageText), pageText, rules, req.max_price_usd);
   return { ...checked, model: llm.model, llmMs: llm.latency_ms, trimmed };
 }
 

@@ -218,6 +218,32 @@ export function fixPrepaidTerm(ex: Extraction): Extraction {
 /** "Top up $10", "one-off credit pack": a single purchase, not a subscription. */
 const TOP_UP = /\btop[- ]?ups?\b|\bone[- ]off\b|\bcredit\s+packs?\b/i;
 const AUTO_RECHARGE = /auto[- ]?(?:recharge|reload|top[- ]?up|refill)/i;
+/** A price per period, or a renewal: "$19.99/month", "per year", "renews automatically". */
+const PER_PERIOD =
+  /\/\s*(?:mo|month|yr|year|wk|week|day)\b|\bper\s+(?:mo|month|year|yr|week|day)\b|\ba\s+(?:month|year|week)\b|\b(?:monthly|annually|yearly|weekly)\b|\brenew|\brecurr|\bsubscri|\bevery\s+(?:\d+\s+)?(?:months?|years?|weeks?|days?)\b/i;
+/** Metered billing ("per-second billing", "$0.06/hour", "pay as you go"). */
+const METERED =
+  /per[- ](?:second|minute|hour)\b|\bhourly\b|\/\s*(?:hr|hour|sec|second|min|minute)\b|pay[- ]as[- ]you[- ]go|\bmetered\b|usage[- ]based|per\s+(?:1k|1m|million|thousand)\s+tokens|per\s+gb\b/i;
+/** A sub-cent unit price, as metered pricing shows ("$0.00595"). */
+const SUB_CENT = /[$€£]\s*0\.\d{3,}/;
+/** "then renews to monthly plan at $12.99/month", "then $2,400 per year". */
+const RENEWAL =
+  /\b(?:renews?|renewing|renewal|then|thereafter|after\s+that)\b[^$€£.]{0,60}?[$€£]\s?(\d{1,3}(?:,\d{3})+(?:\.\d{1,2})?|\d+(?:\.\d{1,2})?)\s*(?:usd\s*)?(?:\/\s*|per\s+|a\s+|each\s+|every\s+)?(mo|month|monthly|yr|year|yearly|annually|annual|week|weekly|quarter|quarterly)?\b/i;
+
+const RENEWAL_PERIOD: Record<string, Extraction["billing_period"]["value"]> = {
+  mo: "monthly", month: "monthly", monthly: "monthly",
+  yr: "annual", year: "annual", yearly: "annual", annually: "annual", annual: "annual",
+  week: "weekly", weekly: "weekly", quarter: "quarterly", quarterly: "quarterly",
+};
+
+/** Sentences of the page (raw text) that show this amount. */
+function sentencesShowing(pageText: string, amount: number | null): string[] {
+  if (amount === null) return [];
+  return pageText
+    .split(/(?<=[.!?])\s+|\n+/)
+    .map((t) => t.replace(/\s+/g, " ").trim())
+    .filter((t) => t && quoteShowsAmount(amount, t));
+}
 
 /**
  * Make the extraction internally consistent before the rules run:
@@ -226,15 +252,73 @@ const AUTO_RECHARGE = /auto[- ]?(?:recharge|reload|top[- ]?up|refill)/i;
  * one-off top-up is a one-time purchase, a percentage fee is never a dollar
  * amount, metered prices are not due today, and per-month prices for terms
  * billed up front are turned into the real charge.
+ *
+ * With the page text, a value that would soften the verdict (usage_based,
+ * "no card required", an up-front term, a top-up) counts only when its quote
+ * is verified on the page: the page is hostile, and doubt must not ALLOW.
  */
-export function normaliseExtraction(ex: Extraction): Extraction {
+export function normaliseExtraction(ex: Extraction, pageText?: string): Extraction {
+  const page = pageText === undefined ? null : normaliseForMatch(pageText);
+  const onPage = (q: string | null | undefined): boolean =>
+    page === null ? true : !!q && !hasPlaceholder(q) && quoteAppearsIn(q, page);
   let out = ex;
-  const priceQuotes = `${ex.recurring_price.quote ?? ""} ${ex.billing_period.quote ?? ""} ${ex.price_today.quote ?? ""}`;
+
+  // Softening values need a verified quote.
+  if (page !== null) {
+    if (out.usage_based?.value === true && !onPage(out.usage_based.quote)) out = { ...out, usage_based: undefined };
+    if (out.trial_requires_card?.value === false && !onPage(out.trial_requires_card.quote)) {
+      out = { ...out, trial_requires_card: undefined };
+    }
+    if (out.upfront_months && out.upfront_months.value !== null && !onPage(out.upfront_months.quote)) {
+      out = { ...out, upfront_months: undefined };
+    }
+    if (out.billed_upfront_total && out.billed_upfront_total.value !== null && !onPage(out.billed_upfront_total.quote)) {
+      out = { ...out, billed_upfront_total: undefined };
+    }
+  }
+
+  const price = out.price_today.value ?? out.recurring_price.value;
+  const priceQuotes = [out.recurring_price.quote, out.billing_period.quote, out.price_today.quote].filter(
+    (q): q is string => !!q
+  );
+  const sentences = pageText ? sentencesShowing(pageText, price) : [];
+
+  // Metered: a per-second/hour price is not "due today" (only from page text).
+  if (pageText && out.usage_based?.value !== true && price !== null) {
+    const meteredHere = [...priceQuotes.filter(onPage), ...sentences].find((t) => METERED.test(t));
+    const subCent = priceQuotes.some((q) => onPage(q) && SUB_CENT.test(q));
+    const meteredPage = subCent
+      ? pageText.split(/(?<=[.!?])\s+|\n+/).map((t) => t.trim()).find((t) => METERED.test(t))
+      : undefined;
+    const quote = meteredHere ?? meteredPage;
+    if (quote) out = { ...out, usage_based: { value: true, quote: quote.slice(0, 300) } };
+  }
+
+  // A stated renewal price after an intro term (from verified text only).
+  if (pageText && out.renewal_price === undefined) {
+    for (const t of [...priceQuotes.filter(onPage), ...sentences]) {
+      const m = t.match(RENEWAL);
+      if (!m) continue;
+      const value = Number(m[1].replace(/,/g, ""));
+      const period = m[2] ? (RENEWAL_PERIOD[m[2].toLowerCase()] ?? null) : null;
+      if (!Number.isFinite(value) || value <= 0 || !period) continue;
+      out = { ...out, renewal_price: { value, quote: t }, renewal_period: { value: period, quote: t } };
+      break;
+    }
+  }
+
+  // A top-up is one-time only when nothing shows a per-period price or renewal.
+  const renews =
+    out.auto_renew.value === true ||
+    priceQuotes.some((q) => PER_PERIOD.test(q)) ||
+    sentences.some((t) => PER_PERIOD.test(t));
+  const verifiedQuotes = priceQuotes.filter(onPage).join(" ");
   if (
     out.billing_period.value !== "one_time" &&
     out.billing_period.value !== null &&
-    TOP_UP.test(priceQuotes) &&
-    !AUTO_RECHARGE.test(priceQuotes)
+    TOP_UP.test(verifiedQuotes) &&
+    !AUTO_RECHARGE.test(priceQuotes.join(" ")) &&
+    !renews
   ) {
     out = { ...out, billing_period: { value: "one_time", quote: out.billing_period.quote } };
   }
@@ -261,8 +345,10 @@ export function normaliseExtraction(ex: Extraction): Extraction {
 export function percentFee<F extends Extraction["added_fees"][number]>(fee: F): F {
   const n = fee.amount ?? fee.percent ?? null;
   if (n === null) return fee;
+  // An explicit dollar amount on the page ("25% booking fee ($20.00)") is kept.
+  if (fee.amount != null && new RegExp(`[$€£]\\s*${numberPattern(fee.amount)}(?![\\d])`).test(fee.quote)) return fee;
   const pct = new RegExp(`(?<![\\d.])${numberPattern(n)}\\s*%`).test(fee.quote);
   const dollars = new RegExp(`[$€£]\\s*${numberPattern(n)}(?![\\d])`).test(fee.quote);
-  if (fee.percent != null || (pct && !dollars)) return { ...fee, amount: null, percent: n };
+  if (fee.percent != null || (pct && !dollars)) return { ...fee, amount: null, percent: fee.percent ?? n };
   return fee;
 }

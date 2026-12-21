@@ -31,7 +31,12 @@ export const MAX_REDIRECTS = 5;
  */
 export async function fetchPage(
   rawUrl: string,
-  opts: { resolve?: (host: string) => Promise<string[]>; fetch?: PinnedFetch } = {}
+  opts: {
+    resolve?: (host: string) => Promise<string[]>;
+    fetch?: PinnedFetch;
+    /** Filled with every URL requested, in order (the link, then each redirect); the last is the final page. */
+    hops?: string[];
+  } = {}
 ): Promise<string> {
   const doFetch = opts.fetch ?? pinnedFetch;
   let url: URL;
@@ -45,6 +50,7 @@ export async function fetchPage(
 
   let res: Response | undefined;
   for (let hop = 0; ; hop++) {
+    opts.hops?.push(url.toString());
     const addresses = await assertPublicUrl(url, opts.resolve);
     const host = url.hostname;
     try {

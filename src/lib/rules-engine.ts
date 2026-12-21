@@ -52,7 +52,18 @@ export function evaluate(
       });
     }
     const chargedNow = prepaid !== null && !upfrontUnknown ? (today ?? recurring) : today;
-    if (
+    // An intro price today hides the real charge: judge the larger of today's
+    // charge and the next regular charge of a prepaid term.
+    const intro = introPrice(ex);
+    const nextCharge = intro && prepaid !== null && !upfrontUnknown ? intro.regular : null;
+    if (nextCharge !== null && nextCharge > rules.monthly_budget_usd && !overMonthly) {
+      reasons.push({
+        rule: "monthly_budget_usd",
+        severity: "block",
+        message: `Charges ${fmt(intro!.today)} today, then ${fmt(nextCharge)}${periodWords(period)} — above your spending limit of $${rules.monthly_budget_usd} per purchase.`,
+        evidence: q(ex.recurring_price) ?? q(ex.price_today),
+      });
+    } else if (
       chargedNow !== null &&
       chargedNow > rules.monthly_budget_usd &&
       !(overMonthly && monthlyCost !== null && chargedNow <= monthlyCost + 0.005)
@@ -86,6 +97,17 @@ export function evaluate(
             evidence: q(ex.recurring_price) ?? q(ex.billing_period),
           }
     );
+  }
+
+  // 1a. Intro price: always show what it renews at.
+  const introNote = introPrice(ex);
+  if (introNote) {
+    reasons.push({
+      rule: "intro_price",
+      severity: "info",
+      message: `Intro price: ${fmt(introNote.today)} today, then ${fmt(introNote.regular)}${periodWords(period)}.`,
+      evidence: q(ex.recurring_price) ?? q(ex.price_today),
+    });
   }
 
   // 1b. Metered prices: nothing fixed is due today.
@@ -150,25 +172,45 @@ export function evaluate(
   }
 
   // 5. Added fees as % of headline price
+  // Percentage fees count too ("25% booking fee"); a percentage of the user's
+  // own sales ("2% online store transaction fee") is a note, not a checkout fee.
   const feeTotal = addedFeesTotal(ex);
+  const pctFees = checkoutPercentFees(ex);
+  const pctSum = pctFees.reduce((sum, f) => sum + (f.percent ?? 0), 0);
   const headline = today !== null ? (feesIncludedInToday(ex) ? today - feeTotal : today) : null;
-  if (ex.added_fees.length > 0 && feeTotal > 0 && headline !== null && headline > 0) {
-    const pct = (feeTotal / headline) * 100;
+  if (ex.added_fees.length > 0 && (feeTotal > 0 || pctSum > 0) && ((headline !== null && headline > 0) || feeTotal === 0)) {
+    const pct = (headline && headline > 0 ? (feeTotal / headline) * 100 : 0) + pctSum;
+    const estimate = feeTotal + (headline && headline > 0 ? (headline * pctSum) / 100 : 0);
+    const what =
+      pctSum > 0 && feeTotal === 0
+        ? headline && headline > 0
+          ? `about ${fmt(estimate)} (${fmtPct(pct)}% of the price)`
+          : `${fmtPct(pct)}% of the price`
+        : `${pctSum > 0 ? "about " : ""}${fmt(estimate)} (${fmtPct(pct)}%${pctSum > 0 ? "" : " on top of the headline price"})`;
+    const evidence = (pctFees[0] ?? ex.added_fees.find((f) => (f.amount ?? 0) > 0) ?? ex.added_fees[0])?.quote || null;
     if (pct > rules.max_added_fees_percent) {
       reasons.push({
         rule: "max_added_fees_percent",
         severity: "block",
-        message: `Extra fees add ${fmt(feeTotal)} (${pct.toFixed(1)}% on top of the headline price) — above your ${rules.max_added_fees_percent}% limit.`,
-        evidence: ex.added_fees[0]?.quote || null,
+        message: `Extra fees add ${what} — above your ${rules.max_added_fees_percent}% limit.`,
+        evidence,
       });
     } else {
       reasons.push({
         rule: "max_added_fees_percent",
         severity: "info",
-        message: `Extra fees add ${fmt(feeTotal)} (${pct.toFixed(1)}%) — within your ${rules.max_added_fees_percent}% limit, but note them.`,
-        evidence: ex.added_fees[0]?.quote || null,
+        message: `Extra fees add ${what} — within your ${rules.max_added_fees_percent}% limit, but note them.`,
+        evidence,
       });
     }
+  }
+  for (const f of ex.added_fees.filter((f) => f.amount === null && f.percent != null && isSellerSideFee(f))) {
+    reasons.push({
+      rule: "max_added_fees_percent",
+      severity: "info",
+      message: `${f.name.trim() || "A fee"}: ${fmtPct(f.percent!)}% of your own sales, not a checkout fee.`,
+      evidence: f.quote || null,
+    });
   }
 
   // 6. Free trial → ask + remind before it converts. A trial that takes no
@@ -330,12 +372,16 @@ export function computeCosts(ex: Extraction): CostSummary {
   }
   // Fees already inside a quoted "total due today" must not be counted twice.
   // Percentage fees depend on sales, so they are never added as dollars.
-  const fees = feesIncludedInToday(ex) ? 0 : addedFeesTotal(ex);
+  const included = feesIncludedInToday(ex);
+  const pctFees = included ? [] : checkoutPercentFees(ex);
+  const pctFeeAmount = today !== null && today > 0 ? round2(pctFees.reduce((sum, f) => sum + (today * (f.percent ?? 0)) / 100, 0)) : 0;
+  const fees = (included ? 0 : addedFeesTotal(ex)) + pctFeeAmount;
   const unpriced = ex.added_fees.filter((f) => f.amount === null && (f.percent ?? null) === null);
   const perYear = period ? PERIODS_PER_YEAR[period] : undefined;
 
   const fmt = (n: number) => formatAmount(n, currency);
   let firstYear: number | null = null;
+  let renewalMissing = false;
   const parts: string[] = [];
   const trialDays = ex.trial_days.value ?? 0;
   const noCardTrial =
@@ -343,6 +389,23 @@ export function computeCosts(ex: Extraction): CostSummary {
   if (noCardTrial) {
     firstYear = 0;
     parts.push(`${fmt(0)}: no card is taken, so the trial can't convert by itself`);
+  } else if (shortTerm(ex, today, recurring, prepaid)) {
+    // An intro term shorter than a year ("Cost for 6 months: $71.94"): use the
+    // stated renewal price, else count only the term and call it a minimum.
+    const term = prepaid as number;
+    const charge = (today ?? recurring) as number;
+    firstYear = charge;
+    parts.push(`${fmt(charge)} for ${plural(term, "month")}`);
+    const renewal = ex.renewal_price?.value ?? null;
+    const renewalPerYear = ex.renewal_period?.value ? PERIODS_PER_YEAR[ex.renewal_period.value] : undefined;
+    if (renewal !== null && renewalPerYear) {
+      const n = Math.ceil(((12 - term) * renewalPerYear) / 12 - 1e-9);
+      firstYear += renewal * n;
+      if (n > 0) parts.push(`${n} × ${fmt(renewal)} after renewal`);
+    } else {
+      renewalMissing = true;
+      parts.push("renewal price not shown");
+    }
   } else if (recurring !== null && perYear) {
     // A trial delays the first charge only when nothing is charged today.
     const inTrial = today === 0 || (today === null && trialDays > 0);
@@ -363,6 +426,11 @@ export function computeCosts(ex: Extraction): CostSummary {
       } else {
         parts.push(`${fmt(today)} today`);
         if (perYear > 1) parts.push(`${perYear - 1} × ${fmt(recurring)}`);
+        else if (today < recurring - 0.005) {
+          // "$1 today, then $2,400 per year": the regular charge comes within the year.
+          firstYear += recurring;
+          parts.push(`${fmt(recurring)} at renewal`);
+        }
       }
     }
   } else if (today !== null) {
@@ -374,11 +442,17 @@ export function computeCosts(ex: Extraction): CostSummary {
   }
   if (firstYear !== null) {
     firstYear = round2(firstYear + fees);
-    if (fees > 0) {
+    if (fees - pctFeeAmount > 0) {
       const named = ex.added_fees.filter((f) => (f.amount ?? 0) > 0);
+      const dollars = round2(fees - pctFeeAmount);
       parts.push(
-        named.length === 1 ? `${fmt(fees)} ${named[0].name.trim().toLowerCase() || "fees"}` : `${fmt(fees)} fees`
+        named.length === 1 ? `${fmt(dollars)} ${named[0].name.trim().toLowerCase() || "fees"}` : `${fmt(dollars)} fees`
       );
+    }
+    for (const f of pctFees) {
+      if (today !== null && today > 0) {
+        parts.push(`about ${fmt(round2((today * (f.percent ?? 0)) / 100))} ${f.name.trim().toLowerCase() || "fee"} (${fmtPct(f.percent ?? 0)}%)`);
+      }
     }
     for (const f of unpriced) parts.push(`${f.name.trim().toLowerCase() || "a required cost"} (amount not shown)`);
   }
@@ -387,12 +461,56 @@ export function computeCosts(ex: Extraction): CostSummary {
     ...base,
     first_year_total: firstYear,
     first_year_breakdown: firstYear !== null && parts.length > 0 ? parts.join(" + ") : null,
-    first_year_is_minimum: firstYear !== null && unpriced.length > 0,
+    first_year_is_minimum: firstYear !== null && (unpriced.length > 0 || renewalMissing),
     upfront_charge_unknown: false,
   };
 }
 
 const near = (a: number, b: number) => Math.abs(a - b) <= Math.max(0.02, b * 0.005);
+
+const fmtPct = (n: number) => (Number.isInteger(n) ? String(n) : n.toFixed(1));
+
+/** " per year", " per month"… for a billing period ("" when unknown). */
+function periodWords(period: BillingPeriod | null): string {
+  const w: Partial<Record<BillingPeriod, string>> = {
+    weekly: " per week", biweekly: " every 2 weeks", monthly: " per month", quarterly: " per quarter",
+    semiannual: " every 6 months", annual: " per year",
+  };
+  return period ? (w[period] ?? "") : "";
+}
+
+/** Today's charge is an intro price below the regular recurring charge. */
+export function introPrice(ex: Extraction): { today: number; regular: number } | null {
+  const today = ex.price_today.value;
+  const regular = ex.recurring_price.value;
+  if (ex.usage_based?.value === true || today === null || regular === null) return null;
+  if (ex.trial_converts_on_or_after.value !== null && today === 0) return null;
+  return today > 0 && today < regular - 0.005 ? { today, regular } : null;
+}
+
+/** "for 6 months" (a term), as opposed to "every 6 months" (a period that repeats). */
+const TERM_FOR = /\bfor\s+(?:the\s+first\s+)?(?:\d+|three|six|nine)\s+months?\b|\bfirst\s+\d+\s+months?\b|\b\d+[- ]month\s+(?:term|plan|intro)/i;
+const REPEATS = /\b(?:every|each|per)\s+(?:\d+\s+|three\s+|six\s+)?(?:months?|quarters?)\b|\/\s*(?:qtr|quarter|\d+\s*mo)|\bquarterly\b|semi-?annual|twice a year/i;
+
+/** A prepaid intro term shorter than a year whose renewal is a different deal. */
+function shortTerm(ex: Extraction, today: number | null, recurring: number | null, prepaid: number | null): boolean {
+  if (prepaid === null || prepaid >= 12 || (today ?? recurring) === null) return false;
+  const quotes = [ex.price_today.quote, ex.recurring_price.quote, ex.billing_period.quote].filter(Boolean).join(" ");
+  if (ex.renewal_price?.value != null && ex.renewal_price.value !== recurring) return true;
+  return TERM_FOR.test(quotes) && !REPEATS.test(quotes);
+}
+
+/** "2% online store transaction fee": charged on the user's own sales, not at checkout. */
+const SELLER_SIDE = /online store|(?:of|on) (?:your |each |every )?(?:sales|revenue)|per sale|commission|sales fee/i;
+
+export function isSellerSideFee(f: Extraction["added_fees"][number]): boolean {
+  return SELLER_SIDE.test(`${f.name} ${f.quote}`);
+}
+
+/** Percentage fees charged at checkout (no dollar amount on the page). */
+export function checkoutPercentFees(ex: Extraction): Extraction["added_fees"] {
+  return ex.added_fees.filter((f) => f.amount === null && f.percent != null && f.percent > 0 && !isSellerSideFee(f));
+}
 
 /**
  * The early-termination fee as words that fit "Cancelling early costs …":

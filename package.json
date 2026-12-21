@@ -2,7 +2,7 @@
   "name": "guardrail",
   "version": "0.1.0",
   "private": true,
-  "description": "Guardrail \u2014 your money rules, enforced on any AI agent",
+  "description": "Guardrail — your money rules, enforced on any AI agent",
   "license": "MIT",
   "repository": {
     "type": "git",
@@ -39,6 +39,7 @@
     "next": "16.5.3",
     "react": "19.3.1",
     "react-dom": "19.3.1",
+    "tldts": "7.6.4",
     "zod": "4.6.7"
   },
   "devDependencies": {

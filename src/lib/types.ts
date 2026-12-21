@@ -96,6 +96,13 @@ export const ExtractionSchema = z.object({
   trial_requires_card: evidenced(z.boolean()).optional().catch(undefined),
   /** Refund window or guarantee in the page's words, e.g. "14-day money-back guarantee". */
   refund_window: evidenced(z.string()).optional().catch(undefined),
+  /**
+   * The regular price after an intro term, when the page states it ("then
+   * renews to monthly plan at $12.99/month"). Filled by code from verified
+   * page text (normaliseExtraction), not by the model.
+   */
+  renewal_price: evidenced(z.number()).optional().catch(undefined),
+  renewal_period: evidenced(BillingPeriod.catch("other")).optional().catch(undefined),
   /** Other plans or billing options on the page (up to 4), each with its own price. */
   plans: z
     .array(

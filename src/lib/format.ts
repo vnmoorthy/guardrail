@@ -67,6 +67,9 @@ export const RULE_LABEL: Record<string, string> = {
   other_catches: "Fine print",
   prepaid: "Paid up front",
   usage_based: "Usage-based price",
+  intro_price: "Intro price",
+  blocked_stores: "Blocked store",
+  agent_purchases_paused: "Agent buying paused",
 };
 
 /** Shown wherever the page says nothing about a way out. */
@@ -98,7 +101,7 @@ export function exitText(r: Pick<CheckResult, "exit">): string {
   return [
     "How do I get out?",
     ...exitLines(r).map(
-      (l) => `- ${l.label}: ${l.text}${l.quote ? ` On the page: "${l.quote.replace(/\s+/g, " ").trim()}"` : ""}`
+      (l) => `- ${l.label}: ${l.text}${l.quote ? ` On the page: "${l.quote.replace(/\s+/g, " ").trim().replace(/"/g, "'")}"` : ""}`
     ),
   ].join("\n");
 }

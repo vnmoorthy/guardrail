@@ -1,3 +1,4 @@
+import { exitText, firstYearLabel } from "./format";
 import { formatAmount } from "./rules-engine";
 import type { CheckResult, Reason } from "./types";
 
@@ -27,14 +28,26 @@ export function formatResult(r: CheckResult): string {
   const c = r.costs;
   const lines: string[] = [
     `DECISION: ${verdict}${r.site ? ` — ${r.site}` : ""} (${r.latency_ms} ms, model ${r.model})`,
-    `Costs: due today ${money(c.due_today, c.currency)} · recurring ${money(c.recurring, c.currency)}${c.billing_period ? ` ${c.billing_period}` : ""} · est. first year ${money(c.first_year_total, c.currency)}`,
+    `Costs: due today ${money(c.due_today, c.currency)} · recurring ${money(c.recurring, c.currency)}${c.billing_period ? ` ${c.billing_period}` : ""} · est. first year ${c.first_year_total === null ? "—" : firstYearLabel(c)}`,
     "",
   ];
-  if (r.reasons.some((x) => x.evidence || x.rule === "page_instructions")) lines.push(UNTRUSTED_NOTE, "");
+  const exitQuoted = !!(r.exit?.refund || r.exit?.cancel || r.exit?.early_exit);
+  if (r.reasons.some((x) => x.evidence || x.rule === "page_instructions") || exitQuoted || (r.plans?.length ?? 0) > 0) {
+    lines.push(UNTRUSTED_NOTE, "");
+  }
   lines.push(
     ...r.reasons.map((reason) => `[${reason.severity.toUpperCase()}] ${oneLine(reason.message)}${evidenceLine(reason)}`)
   );
   if (r.reasons.length === 0) lines.push("No catches found.");
+  // Exit terms: page quotes, collapsed to one line each (exitText does that).
+  lines.push("", exitText(r));
+  const cheapest = r.plans?.find((p) => p.cheapest);
+  if (cheapest) {
+    lines.push(
+      "",
+      `Cheapest over a year: ${oneLine(cheapest.name)} — ${money(cheapest.first_year, c.currency)} in the first year. On the page: "${oneLine(cheapest.quote).replace(/"/g, "'")}"`
+    );
+  }
   lines.push(
     "",
     r.decision === "ALLOW"

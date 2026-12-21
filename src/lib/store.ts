@@ -244,6 +244,8 @@ export const LogEntrySchema = z.object({
   override_of: z.string().nullable(),
   /** Checks only: when the user said "I bought this" (ISO time); absent/null = not confirmed. */
   purchased_at: z.string().nullable().optional(),
+  /** Checks only: when the user chose "Don't buy" (ISO time); absent/null = undecided. */
+  declined_at: z.string().nullable().optional(),
 });
 export type LogEntry = z.infer<typeof LogEntrySchema>;
 
@@ -359,5 +361,28 @@ export async function approveOverride(
     });
     await appendUnlocked(full);
     return full;
+  });
+}
+
+/**
+ * "Don't buy" (declined = true) or undo (false) on a check. Only the user may
+ * do this (the API route enforces it); it records nothing but the time.
+ * Declining clears an earlier "I bought this" on the same check.
+ */
+export async function markDeclined(checkId: string, declined: boolean, now = new Date()): Promise<LogEntry> {
+  return exclusive(logPath(), async () => {
+    const log = await readLog();
+    const i = log.findIndex((e) => e.id === checkId && e.kind === "check");
+    if (i === -1) {
+      throw new GuardrailError("bad_input", "That check isn't in the activity log any more.");
+    }
+    const entry = log[i];
+    if (declined && entry.declined_at) return entry;
+    const next: LogEntry = declined
+      ? { ...entry, declined_at: now.toISOString(), purchased_at: null }
+      : { ...entry, declined_at: null };
+    log[i] = next;
+    await writeJsonAtomic(logPath(), log);
+    return next;
   });
 }

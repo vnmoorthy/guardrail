@@ -60,7 +60,7 @@ describe("agent-supplied page text over MCP (finding 1)", () => {
   it("reads the real URL instead of the agent's text", async () => {
     vi.mocked(fetchPage).mockResolvedValue(REAL_HTML);
     const r = await runCheck(req, { source: "mcp" });
-    expect(fetchPage).toHaveBeenCalledWith(req.url);
+    expect(fetchPage).toHaveBeenCalledWith(req.url, expect.anything());
     expect(r.decision).not.toBe("ALLOW");
     expect(r.costs.recurring).toBe(45.99);
     expect(r.site).toBe("adt.com");
