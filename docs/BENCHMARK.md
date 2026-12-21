@@ -1,12 +1,12 @@
 # Guardrail latency benchmark
 
-Raw data: [`docs/benchmark.json`](./benchmark.json) · Chart: [`docs/benchmark.png`](./benchmark.png)
+Raw data: [`docs/benchmark.json`](./benchmark.json) · Chart: [`docs/benchmark.png`](./benchmark.png) (drawn from the 00:04 UTC run; not regenerated for the run below)
 
 ## Run details
 
 | | |
 |---|---|
-| Date/time (UTC) | 2026-12-21, 00:04:38 – 00:04:58 |
+| Date/time (UTC) | 2026-12-21, 01:33:33 – 01:33:54 |
 | Model | `accounts/fireworks/routers/glm-5p3-flash-ultrafast` (live Fireworks API, `temperature: 0`, `reasoning_effort: low`) |
 | Machine | Apple M3, 8 cores, 8 GB RAM, macOS (Darwin 27.3.0, arm64), Node v24.14.1 |
 | Method | 3 saved examples × N = 10 runs each, **sequential**, via `npx tsx scripts/bench.ts` |
@@ -18,12 +18,16 @@ Raw data: [`docs/benchmark.json`](./benchmark.json) · Chart: [`docs/benchmark.p
 
 | Example | Expected | Matched | p50 | p95 | min | max | mean |
 |---|---|---|---|---|---|---|---|
-| 01 — Annual contract (ADT monitoring) | BLOCK | 10/10 | 651 | 943 | 596 | 943 | 683 |
-| 02 — Free trial (Coursera Plus) | ASK | 10/10 | 734 | 802 | 713 | 802 | 747 |
-| 03 — One-time purchase (PragProg ebook) | ALLOW | 10/10 | 475 | 531 | 459 | 531 | 484 |
-| **Overall (30 runs)** | | **30/30** | **651** | **802** | **459** | **943** | **638** |
+| 01 — Annual contract (ADT monitoring) | BLOCK | 10/10 | 688 | 913 | 653 | 913 | 716 |
+| 02 — Free trial (Coursera Plus) | ASK | 10/10 | 742 | 794 | 699 | 794 | 746 |
+| 03 — One-time purchase (PragProg ebook) | ALLOW | 10/10 | 597 | 957 | 576 | 957 | 635 |
+| **Overall (30 runs)** | | **30/30** | **689** | **913** | **576** | **957** | **699** |
 
-LLM call latency accounts for almost all of the total (overall p50 649 ms, p95 801 ms, min 448 ms, max 866 ms). Everything else (clean-up, evidence check, injection scan, rules, logging) took 1–14 ms on 27 of 30 runs, and 32 ms, 59 ms and 77 ms on the other three.
+LLM call latency accounts for almost all of the total (overall p50 686 ms, p95 810 ms, min 575 ms, max 955 ms). Everything else (clean-up, evidence check, injection scan, rules, logging) took 1–5 ms on 25 of 30 runs, and 16, 21, 23, 44 and 103 ms on the other five.
+
+### What changed in this run
+
+This run follows the accuracy changes of 2026-12-21: the extractor now keeps words in document order, the examples were re-fetched (Coursera and PragProg; ADT refused automated access with HTTP 403, so its excerpt is the earlier fetch, trimmed), and the model now also returns a refund window, up to 4 plans, the up-front charge of prepaid terms, and usage/no-card flags. Overall p50 was 689 ms against 651 ms in the previous run, and p95 913 ms against 802 ms, still well under the 1.5 s target. That p50 is slightly above the earlier re-runs (581–651 ms); with N = 10 against a remote API, this run cannot separate a cost of the longer output from network variation.
 
 ## Decision consistency
 
@@ -35,13 +39,14 @@ A first run on 2026-12-20 at 23:48 UTC matched 28/30. Two ADT runs produced no v
 
 Two re-runs after that fix both matched 30/30 with no ADT errors:
 - 2026-12-21 00:03:47–00:04:06 UTC (Node v24.22.2): 10/10 per example, p50 581 ms, p95 941 ms, max 1109 ms.
-- 2026-12-21 00:04:38–00:04:58 UTC (Node v24.14.1, the run recorded in `docs/benchmark.json` and the table above): 10/10 per example, p50 651 ms, p95 802 ms, max 943 ms.
+- 2026-12-21 00:04:38–00:04:58 UTC (Node v24.14.1): 10/10 per example, p50 651 ms, p95 802 ms, max 943 ms.
+- 2026-12-21 01:33:33–01:33:54 UTC (Node v24.14.1, after the accuracy changes; the run recorded in `docs/benchmark.json` and the table above): 10/10 per example, p50 689 ms, p95 913 ms, max 957 ms.
 
 The ADT schema-validation error has not reproduced since the output clean-up was added. The prompt and rules also changed between the first run and the re-runs, and latency differences between runs are within normal network variation.
 
 ## Caveats
 
-- **Network variance**: latency is dominated by the remote Fireworks API and includes internet round-trip time from this machine; values will vary by location, time of day and provider load. A few runs were well above the median (for example ADT run 1 at 943 ms against 651 ms).
+- **Network variance**: latency is dominated by the remote Fireworks API and includes internet round-trip time from this machine; values will vary by location, time of day and provider load. A few runs were well above the median (for example PragProg run 9 at 957 ms against a 597 ms median).
 - **Small sample, single machine**: N = 10 per example on one laptop is enough to show typical latency and stability, not a statistically robust distribution; p95 with n = 10 is effectively the max.
 - **No page fetch**: examples are run from saved text snapshots, so fetching/HTML extraction time is not included. A live URL check adds one HTTP fetch.
 - **Model-dependent**: numbers apply only to the model and settings above; other models or reasoning-effort settings will differ.
