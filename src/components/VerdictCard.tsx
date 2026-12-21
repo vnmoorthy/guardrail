@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import { formatUsd, PRICES_READ_ON } from "@/lib/pricing";
+import { comparisonFor, formatUsd, PRICES_READ_ON } from "@/lib/pricing";
 import { icsFilename, reminderLeadDays, trialReminderIcs } from "@/lib/ics";
 import {
   DECISION_HEADLINE,
@@ -540,10 +540,12 @@ export function VerdictCard({
 function CostReceipt({ cost }: { cost: CheckResult["cost"] }) {
   if (!cost) return null;
   const tokens = cost.input_tokens + cost.output_tokens;
+  // Recomputed from the token counts so older entries stored with another label are never mislabelled.
+  const cmp = comparisonFor(cost);
   const text =
     tokens === 0 && cost.usd === 0
       ? "This check made no model call: $0."
-      : `This check cost about ${formatUsd(cost.usd)} on Fireworks. The same tokens on ${cost.compare.label}: about ${formatUsd(cost.compare.usd)}.`;
+      : `This check cost about ${formatUsd(cost.usd)} on Fireworks. The same tokens on ${cmp.label}: about ${formatUsd(cmp.usd)}.`;
   return (
     <p
       className="font-mono text-[11px] leading-snug text-subtle break-words"

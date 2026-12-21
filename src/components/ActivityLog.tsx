@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { DECISION_LABEL, modelName, money, perPeriod, seconds } from "@/lib/format";
 import type { MonthTotal } from "@/lib/controls";
-import { formatUsd } from "@/lib/pricing";
+import { COMPARE_MODEL, comparisonFor, formatUsd } from "@/lib/pricing";
 import type { LogEntry } from "@/lib/store";
 import type { Decision } from "@/lib/types";
 import { comingUp, entryPrice, isUndecided, periodOf, undecidedFirst, type ComingUp } from "./activity-utils";
@@ -82,8 +82,9 @@ function AiCostCard({ entries }: { entries: LogEntry[] }) {
   const priced = entries.filter((e) => e.kind === "check" && e.cost);
   if (priced.length === 0) return null;
   const fw = priced.reduce((t, e) => t + (e.cost?.usd ?? 0), 0);
-  const opus = priced.reduce((t, e) => t + (e.cost?.compare.usd ?? 0), 0);
-  const label = priced.find((e) => e.cost)?.cost?.compare.label ?? "Claude Opus 5.5";
+  // Recomputed from stored token counts: older entries saved an Opus figure under their own label.
+  const claude = priced.reduce((t, e) => t + (e.cost ? comparisonFor(e.cost).usd : 0), 0);
+  const label = COMPARE_MODEL.label;
   const checks = entries.filter((e) => e.kind === "check").length;
   return (
     <section aria-labelledby="ai-cost-title" className="card mb-3 px-4 py-3.5">
@@ -92,7 +93,7 @@ function AiCostCard({ entries }: { entries: LogEntry[] }) {
       </h2>
       <p className="num mt-1 font-mono text-2xl font-bold tracking-tight">{formatUsd(fw)} on Fireworks</p>
       <p className="num mt-0.5 font-mono text-sm text-muted">
-        about {formatUsd(opus)} for the same tokens on {label}
+        about {formatUsd(claude)} for the same tokens on {label}
       </p>
       <p className="mt-1 text-xs text-subtle">
         Counts {priced.length} of {checks} {checks === 1 ? "check" : "checks"}: the ones with a recorded cost. List

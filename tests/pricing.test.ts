@@ -4,7 +4,10 @@ import path from "path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ev, extraction } from "./fixtures";
 import {
+  COMPARE_MODEL,
+  FABLE_5_2,
   OPUS_5_5,
+  comparisonFor,
   costOfCalls,
   formatUsd,
   priceFor,
@@ -36,17 +39,44 @@ describe("pricing maths", () => {
     expect(c.usd).toBeCloseTo((1000 * 0.15 + 1000 * 0.03 + 500 * 0.5) / 1e6, 12);
   });
 
-  it("prices the same tokens on Opus with every input token at the normal input rate", () => {
+  it("prices the same tokens on Opus 5.5 when asked for Opus", () => {
+    expect(comparisonFor(call(UF, 2000, 1500, 500), OPUS_5_5)).toEqual({
+      label: "Claude Opus 5.5",
+      usd: (2000 * 4 + 500 * 20) / 1e6,
+    });
+    expect(timesCheaper([call(UF, 2000, 0, 500)], OPUS_5_5)).toBeCloseTo((2000 * 4 + 500 * 20) / (2000 * 0.15 + 500 * 0.5), 10);
+  });
+
+  it("compares with Claude Fable 5.2 by default, every input token at the normal input rate", () => {
+    expect(COMPARE_MODEL).toBe(FABLE_5_2);
+    expect(FABLE_5_2).toMatchObject({ label: "Claude Fable 5.2", input: 8, output: 40 });
     const c = costOfCalls([call(UF, 2000, 2000, 500)])!;
-    expect(c.compare.label).toBe("Claude Opus 5.5");
-    expect(c.compare.usd).toBeCloseTo((2000 * 4 + 500 * 20) / 1e6, 12);
+    expect(c.compare.label).toBe("Claude Fable 5.2");
+    expect(c.compare.usd).toBeCloseTo((2000 * 8 + 500 * 40) / 1e6, 12);
+    // Fable list prices are exactly twice Opus 5.5's, so the figure is twice the Opus one.
+    expect(comparisonFor(c).usd).toBeCloseTo(2 * comparisonFor(c, OPUS_5_5).usd, 12);
+  });
+
+  it("matches the card example: about $0.0005 on Fireworks, about $0.032 on Fable 5.2", () => {
+    const c = costOfCalls([call(UF, 2600, 0, 280)])!;
+    expect(formatUsd(c.usd)).toBe("$0.00053");
+    expect(formatUsd(comparisonFor(c).usd)).toBe("$0.032");
+  });
+
+  it("an old entry stored with an Opus comparison is shown as Fable from its token counts", () => {
+    const old = { input_tokens: 2000, cached_tokens: 0, output_tokens: 500, usd: 0.00055, compare: { label: "Claude Opus 5.5", usd: 0.018 } };
+    expect(LogEntrySchema.shape.cost.parse(old)).toEqual(old);
+    const shown = comparisonFor(old);
+    expect(shown.label).toBe("Claude Fable 5.2");
+    expect(shown.usd).toBeCloseTo(0.036, 12);
+    expect(old.compare).toEqual({ label: "Claude Opus 5.5", usd: 0.018 });
   });
 
   it("states the multiple with no caching on either side", () => {
     const fully = [call(UF, 2000, 2000, 500)];
     const none = [call(UF, 2000, 0, 500)];
     expect(timesCheaper(fully)).toBeCloseTo(timesCheaper(none)!, 10);
-    expect(timesCheaper(none)).toBeCloseTo((2000 * 4 + 500 * 20) / (2000 * 0.15 + 500 * 0.5), 10);
+    expect(timesCheaper(none)).toBeCloseTo((2000 * 8 + 500 * 40) / (2000 * 0.15 + 500 * 0.5), 10);
   });
 
   it("gives no cost and no comparison for an unknown model", () => {
@@ -81,7 +111,7 @@ describe("pricing maths", () => {
       cached_tokens: 0,
       output_tokens: 0,
       usd: 0,
-      compare: { label: "Claude Opus 5.5", usd: 0 },
+      compare: { label: "Claude Fable 5.2", usd: 0 },
     });
   });
 });
@@ -184,7 +214,7 @@ describe("cost on checks and the log", () => {
     const r = await runCheck({ pageText: "Ebook $5. One-time payment", intent: "buy" }, { source: "web" });
     expect(r.cost).toMatchObject({ input_tokens: 2000, cached_tokens: 0, output_tokens: 400 });
     expect(r.cost!.usd).toBeCloseTo((2000 * 0.15 + 400 * 0.5) / 1e6, 12);
-    expect(r.cost!.compare.usd).toBeCloseTo((2000 * 4 + 400 * 20) / 1e6, 12);
+    expect(r.cost!.compare.usd).toBeCloseTo((2000 * 8 + 400 * 40) / 1e6, 12);
     const [entry] = await readLog();
     expect(entry.cost).toEqual(r.cost);
   });

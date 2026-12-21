@@ -40,14 +40,28 @@ export const FIREWORKS_PRICES: Record<string, ModelPrice> = {
   },
 };
 
-/** The comparison model: the same tokens priced at Claude Opus 5.5 list prices. */
+const CLAUDE_SOURCE = "https://platform.claude.com/docs/en/about-claude/pricing";
+
+/** Claude Opus 5.5 list prices: the model much of this project was coded with. */
 export const OPUS_5_5: ModelPrice = {
   label: "Claude Opus 5.5",
   input: 4,
   cached_input: null,
   output: 20,
-  source: "https://platform.claude.com/docs/en/about-claude/pricing",
+  source: CLAUDE_SOURCE,
 };
+
+/** Claude Fable 5.2 list prices: Anthropic's top model. */
+export const FABLE_5_2: ModelPrice = {
+  label: "Claude Fable 5.2",
+  input: 8,
+  cached_input: null,
+  output: 40,
+  source: CLAUDE_SOURCE,
+};
+
+/** The comparison shown on the verdict card and the Activity tile. */
+export const COMPARE_MODEL: ModelPrice = FABLE_5_2;
 
 export type Usage = {
   input_tokens: number;
@@ -58,11 +72,27 @@ export type Usage = {
 /** One billed model call: who answered and what it used. */
 export type BilledCall = Usage & { model: string };
 
+export type Comparison = { label: string; usd: number };
+
 export type CheckCost = Usage & {
   /** Fireworks cost in USD (cached tokens at the cached rate). */
   usd: number;
-  compare: { label: string; usd: number };
+  /**
+   * The comparison as computed when the check ran, kept with its own label.
+   * Display code never reads it: it recomputes from the token counts with
+   * comparisonFor(), so older entries stored with an Opus label are shown
+   * with the current comparison model and never mislabelled.
+   */
+  compare: Comparison;
 };
+
+/**
+ * The same token counts at a Claude model's list prices, every input token at
+ * the normal input rate. Default: COMPARE_MODEL (Claude Fable 5.2).
+ */
+export function comparisonFor(u: Usage, p: ModelPrice = COMPARE_MODEL): Comparison {
+  return { label: p.label, usd: usdFor(u, p, { useCachedRate: false }) };
+}
 
 export const ZERO_USAGE: Usage = { input_tokens: 0, cached_tokens: 0, output_tokens: 0 };
 
@@ -86,7 +116,7 @@ export function usdFor(u: Usage, p: ModelPrice, opts: { useCachedRate: boolean }
 /**
  * Cost of a check from every billed call. Each call is priced at its own
  * model. Any unknown model: null (no cost and no comparison, never a guess).
- * The Opus figure prices the same token counts with every input token at the
+ * The comparison prices the same token counts with every input token at the
  * normal input rate.
  */
 export function costOfCalls(calls: BilledCall[]): CheckCost | null {
@@ -100,20 +130,21 @@ export function costOfCalls(calls: BilledCall[]): CheckCost | null {
     total.cached_tokens += c.cached_tokens;
     total.output_tokens += c.output_tokens;
   }
-  return { ...total, usd, compare: { label: OPUS_5_5.label, usd: usdFor(total, OPUS_5_5, { useCachedRate: false }) } };
+  return { ...total, usd, compare: comparisonFor(total) };
 }
 
 /** A check that made no model call (blocked store, paused). */
 export function zeroCost(): CheckCost {
-  return { ...ZERO_USAGE, usd: 0, compare: { label: OPUS_5_5.label, usd: 0 } };
+  return { ...ZERO_USAGE, usd: 0, compare: comparisonFor(ZERO_USAGE) };
 }
 
 /**
- * How many times cheaper Fireworks is than Opus for the same tokens, with
+ * How many times cheaper Fireworks is than a Claude model (default
+ * COMPARE_MODEL) for the same tokens, with
  * every input token at the normal input rate on BOTH sides so caching never
  * inflates the figure. Null when there is nothing to compare.
  */
-export function timesCheaper(calls: BilledCall[]): number | null {
+export function timesCheaper(calls: BilledCall[], cmp: ModelPrice = COMPARE_MODEL): number | null {
   let fw = 0;
   const total = { ...ZERO_USAGE };
   for (const c of calls) {
@@ -123,8 +154,8 @@ export function timesCheaper(calls: BilledCall[]): number | null {
     total.input_tokens += c.input_tokens;
     total.output_tokens += c.output_tokens;
   }
-  const opus = usdFor(total, OPUS_5_5, { useCachedRate: false });
-  return fw > 0 ? opus / fw : null;
+  const claude = usdFor(total, cmp, { useCachedRate: false });
+  return fw > 0 ? claude / fw : null;
 }
 
 /** "$0", "$0.0006", "$0.019", "$1.23": two significant figures below a dollar. */
