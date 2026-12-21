@@ -347,9 +347,8 @@ export function RulesForm() {
   }
 
   return (
-    <div className="mt-8">
-    {saved ? <SpendingControls saved={saved} onSaved={setSaved} /> : null}
-    <form onSubmit={save} className="mt-8" noValidate>
+    <div className="mt-6">
+    <form onSubmit={save} noValidate>
       <div className="grid gap-8 lg:grid-cols-[minmax(0,1fr)_21rem]">
         <div className="min-w-0 space-y-6">
           {/* The rules in one sentence. */}
@@ -648,6 +647,17 @@ export function RulesForm() {
         </div>
       </div>
     </form>
+    {saved ? (
+      <section aria-labelledby="spending-controls-title" className="mt-12 border-t border-line pt-10">
+        <h2 id="spending-controls-title" className="text-2xl font-bold tracking-tight">
+          Spending controls
+        </h2>
+        <p className="mt-1 mb-6 max-w-2xl text-muted text-pretty">
+          These save on their own, right away: pause every agent purchase, or list stores to always block or always allow.
+        </p>
+        <SpendingControls saved={saved} onSaved={setSaved} />
+      </section>
+    ) : null}
     </div>
   );
 }
