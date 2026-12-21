@@ -1,12 +1,12 @@
 // @ts-nocheck -- @playwright/test is not in devDependencies yet; remove this line once it is.
 import { test, expect } from "@playwright/test";
-import { CHIPS, resetServer, runChip } from "./helpers";
+import { CHIPS, chipName, resetServer, runChip } from "./helpers";
 
 test.beforeEach(async ({ request }) => {
   await resetServer(request);
 });
 
-test("home loads with hero, checker and example chips", async ({ page }) => {
+test("home loads with hero, checker, replay and example cards", async ({ page }) => {
   await page.goto("/");
   await expect(page).toHaveTitle(/Guardrail/);
   await expect(page.getByRole("heading", { level: 1 })).toHaveText(
@@ -17,8 +17,12 @@ test("home loads with hero, checker and example chips", async ({ page }) => {
   await expect(page.getByRole("tab", { name: "Paste text" })).toBeVisible();
   await expect(page.getByRole("button", { name: "Check before I pay" })).toBeEnabled();
   for (const title of Object.values(CHIPS)) {
-    await expect(page.getByRole("button", { name: title, exact: true })).toBeVisible();
+    const chip = page.getByRole("button", { name: chipName(title) });
+    await expect(chip).toBeVisible();
+    await expect(chip).toContainText("See what it hides");
   }
+  // The checkpoint scene is labelled as a replay of a real check.
+  await expect(page.getByRole("figure", { name: /Replay of a real check/ })).toBeVisible();
   // No "key missing" banner when .env.local is configured.
   await expect(page.getByText("Guardrail isn't connected to its AI model yet")).toHaveCount(0);
 });
@@ -28,24 +32,27 @@ test("ADT example chip → BLOCK with evidence quotes", async ({ page }) => {
   const card = await runChip(page, CHIPS.adt, /^Block$/);
   await expect(card.getByText("Cleared by your rules")).toHaveCount(0);
   // Reasons + verified quotes from the ADT page text.
-  await expect(card.getByText(/locks you in for 36 months/i)).toBeVisible();
+  await expect(card.getByText(/locks you in for 36 months/i).first()).toBeVisible();
+  // Plain-English summary, price-vs-first-year visual and the rules that fired.
+  await expect(card.getByRole("heading", { name: "The price you see vs the first-year cost" })).toBeVisible();
+  await expect(card.getByText(/Rules fired: .*Max commitment/)).toBeVisible();
   await expect(card.getByText(/Early cancel fees apply/i).first()).toBeVisible();
   await expect(card.locator("blockquote", { hasText: /Early cancel fees apply/i })).toBeVisible();
   await expect(
     card.locator("blockquote", { hasText: /36 mo\. pro monitoring plan/i }).first()
   ).toBeVisible();
   await expect(card.getByText(/Recurring/)).toBeVisible();
-  await expect(card.getByText("$49.99/mo")).toBeVisible();
+  await expect(card.getByText("$49.99/mo").first()).toBeVisible();
 });
 
 test("Coursera example chip → ASK ME with evidence quotes and costs", async ({ page }) => {
   await page.goto("/");
   const card = await runChip(page, CHIPS.coursera, /^Ask me$/);
   await expect(card.getByText(/recurring subscription/i).first()).toBeVisible();
-  await expect(card.getByText(/Free trial converts to paid/i)).toBeVisible();
+  await expect(card.getByText(/Free trial converts to paid/i).first()).toBeVisible();
   await expect(card.locator("blockquote", { hasText: /7-day free trial/i }).first()).toBeVisible();
-  await expect(card.getByText("$59.00/mo")).toBeVisible();
-  await expect(card.getByText("$708.00")).toBeVisible();
+  await expect(card.getByText("$59.00/mo").first()).toBeVisible();
+  await expect(card.getByText("$708.00").first()).toBeVisible();
   await expect(card.getByRole("button", { name: "Download trial reminder (.ics)" })).toBeVisible();
 });
 
@@ -67,21 +74,24 @@ test("PragProg example chip → ALLOW with no blocking reasons and evidence quot
   await expect(card.getByRole("button", { name: "Approve anyway" })).toHaveCount(0);
 });
 
-test("verdict header clears the sticky nav when scrolled into view, and first-year total shows its breakdown", async ({
+test("at 1440x900 the checker is usable above the fold, and the verdict clears the sticky nav with its first-year breakdown", async ({
   page,
 }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto("/");
+  // Above the fold: URL field and the main button sit inside the first 900px.
+  for (const loc of [page.locator("#check-url"), page.getByRole("button", { name: "Check before I pay" })]) {
+    const box = await loc.boundingBox();
+    expect(box!.y + box!.height).toBeLessThanOrEqual(900);
+  }
   const card = await runChip(page, CHIPS.adt, /^Block$/);
   // First-year breakdown (costs.first_year_breakdown) is visible in the card.
   const firstYear = card.locator("dl > div").nth(2);
   await expect(firstYear).toContainText("First-year total");
-  await expect(firstYear).toContainText(/\$\d/);
   await expect(firstYear).toContainText(/\$599\.00 today \+ 11 × \$49\.99/);
   // Scrolling the result into view leaves the verdict heading below the sticky nav.
   const { headingTop, navBottom } = await page.evaluate(() => {
-    const wrap = document.querySelector(".scroll-mt-24");
-    wrap?.scrollIntoView();
+    document.querySelector(".result-anchor")?.scrollIntoView();
     const nav = document.querySelector("header.sticky");
     return {
       headingTop: document.getElementById("verdict-title")!.getBoundingClientRect().top,
@@ -89,9 +99,12 @@ test("verdict header clears the sticky nav when scrolled into view, and first-ye
     };
   });
   expect(headingTop).toBeGreaterThanOrEqual(navBottom);
-  // At 1440px the hero column is sticky beside the long verdict.
-  const pos = await page.evaluate(
-    () => getComputedStyle(document.querySelector("section.grid > div:first-child")!).position
-  );
-  expect(pos).toBe("sticky");
+});
+
+test("empty URL shows an inline error next to the form", async ({ page }) => {
+  await page.goto("/");
+  await page.getByRole("button", { name: "Check before I pay" }).click();
+  await expect(
+    page.getByRole("form", { name: "Check a purchase" }).getByRole("alert")
+  ).toHaveText("Enter the address of a pricing or checkout page.");
 });

@@ -22,7 +22,7 @@ export function SiteNav() {
       >
         Skip to content
       </a>
-      <nav className="mx-auto flex h-14 max-w-5xl items-center gap-2 px-4 sm:px-6" aria-label="Main">
+      <nav className="mx-auto flex h-14 max-w-6xl items-center gap-2 px-4 sm:px-6" aria-label="Main">
         <Link href="/" className="mr-2 flex items-center gap-2 rounded-md font-semibold tracking-tight">
           <LogoMark className="h-6 w-6" />
           <span className="max-[400px]:sr-only">Guardrail</span>

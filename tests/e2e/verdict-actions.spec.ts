@@ -1,7 +1,7 @@
 // @ts-nocheck -- @playwright/test is not in devDependencies yet; remove this line once it is.
 import fs from "node:fs";
 import { test, expect } from "@playwright/test";
-import { CHIPS, resetServer, runChip } from "./helpers";
+import { CHIPS, chipName, resetServer, runChip } from "./helpers";
 
 test.beforeEach(async ({ page, request }) => {
   await resetServer(request);
@@ -58,7 +58,7 @@ test("Check another clears the verdict and restores the form", async ({ page }) 
   await expect(page.locator("article[aria-labelledby='verdict-title']")).toHaveCount(0);
   await expect(page.locator("#check-text")).toHaveValue("");
   await expect(page.locator("#check-intent")).toHaveValue("");
-  await expect(page.getByRole("button", { name: CHIPS.pragprog, exact: true })).toHaveAttribute(
+  await expect(page.getByRole("button", { name: chipName(CHIPS.pragprog) })).toHaveAttribute(
     "aria-pressed",
     "false"
   );

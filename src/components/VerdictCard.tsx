@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { icsFilename, reminderLeadDays, trialReminderIcs } from "@/lib/ics";
 import {
   DECISION_HEADLINE,
@@ -15,6 +15,7 @@ import {
 } from "@/lib/format";
 import type { CheckResult, Decision, Reason, Severity } from "@/lib/types";
 import { useToast } from "./Toast";
+import { Stamp } from "./ui/Stamp";
 
 const TONE: Record<Decision, { box: string; text: string; dot: string }> = {
   ALLOW: { box: "bg-allow-soft border-allow-line", text: "text-allow", dot: "bg-allow" },
@@ -45,26 +46,38 @@ export function DecisionIcon({ decision, className = "h-6 w-6" }: { decision: De
   );
 }
 
-function ReasonRow({ reason }: { reason: Reason }) {
+const REASON_TONE: Record<Severity, { mark: string; rule: string }> = {
+  block: { mark: "hl hl-block", rule: "text-block border-block-line bg-block-soft" },
+  ask: { mark: "hl", rule: "text-ask border-ask-line bg-ask-soft" },
+  info: { mark: "hl", rule: "text-muted border-line bg-surface-2" },
+};
+
+function ReasonRow({ reason, index }: { reason: Reason; index: number }) {
+  const t = REASON_TONE[reason.severity];
   return (
-    <li className="flex gap-3 py-3.5 first:pt-0 last:pb-0">
+    <li className="animate-rise flex gap-3 py-4 first:pt-0 last:pb-0" style={{ animationDelay: `${120 + index * 70}ms` }}>
       <span
         className={`mt-0.5 h-fit shrink-0 rounded-md border px-1.5 py-0.5 text-[11px] font-semibold uppercase tracking-wide ${SEVERITY_TONE[reason.severity]}`}
       >
         {SEVERITY_LABEL[reason.severity]}
       </span>
-      <div className="min-w-0 flex-1 space-y-1.5">
+      <div className="min-w-0 flex-1 space-y-2">
         <p className="text-[15px] leading-snug">{reason.message}</p>
         {reason.evidence ? (
-          <blockquote className="border-l-2 border-line-strong pl-3 text-sm leading-relaxed text-muted">
-            <span className="sr-only">Quoted from the page: </span>“{reason.evidence}”
+          <blockquote className="rounded-lg bg-paper px-3 py-2 font-mono text-[13px] leading-relaxed text-paper-fg ring-1 ring-paper-line">
+            <span className="sr-only">Quoted from the page: </span>
+            <mark className={`${t.mark} bg-transparent`}>“{reason.evidence}”</mark>
           </blockquote>
         ) : reason.evidence_unverified ? (
           <p className="text-xs text-ask">
             The model&apos;s quote for this wasn&apos;t found on the page, so it isn&apos;t shown. Check it yourself.
           </p>
         ) : null}
-        <p className="text-xs text-subtle">Rule: {RULE_LABEL[reason.rule] ?? reason.rule}</p>
+        <p className="text-xs text-subtle">
+          <span className="sr-only">Rule: </span>
+          <span aria-hidden="true">Rule · </span>
+          <span className="font-medium text-muted">{RULE_LABEL[reason.rule] ?? reason.rule}</span>
+        </p>
       </div>
     </li>
   );
@@ -72,12 +85,12 @@ function ReasonRow({ reason }: { reason: Reason }) {
 
 function Stat({ label, value, sub, detail }: { label: string; value: string; sub?: string; detail?: string }) {
   return (
-    <div className="min-w-0 rounded-xl border border-line bg-surface px-4 py-3">
+    <div className="min-w-0 px-4 py-3">
       <dt className="text-xs font-medium text-muted">{label}</dt>
-      <dd className="mt-1 break-words text-lg font-semibold tabular-nums tracking-tight">{value}</dd>
+      <dd className="num mt-1 break-words text-lg font-semibold tracking-tight">{value}</dd>
       {sub ? <dd className="mt-0.5 text-xs text-subtle">{sub}</dd> : null}
       {detail ? (
-        <dd className="mt-1.5 break-words border-t border-line pt-1.5 text-xs leading-relaxed text-muted tabular-nums">
+        <dd className="num mt-1.5 break-words text-xs leading-relaxed text-muted">
           <span className="sr-only">How this is calculated: </span>
           {detail}
         </dd>
@@ -95,6 +108,98 @@ function firstYearBreakdown(costs: unknown): string | undefined {
     return parts.length ? parts.join(" + ") : undefined;
   }
   return undefined;
+}
+
+/** One plain-English sentence: the most important thing the check found. */
+export function plainSummary(result: CheckResult, reasons: Reason[]): string {
+  const top = reasons.find((r) => r.severity !== "info");
+  const others = reasons.filter((r) => r.severity !== "info").length - (top ? 1 : 0);
+  if (!top) {
+    return result.decision === "ALLOW"
+      ? "Nothing on this page breaks your rules — the price you see is what you pay."
+      : DECISION_HEADLINE[result.decision] + ".";
+  }
+  const msg = top.message.replace(/\s*\.$/, "");
+  return others > 0 ? `${msg} (plus ${others} more ${others === 1 ? "rule" : "rules"} flagged).` : `${msg}.`;
+}
+
+/** Count a number up from 0 over ~600 ms (instant with reduced motion). */
+function useCountUp(target: number | null) {
+  const [v, setV] = useState(target ?? 0);
+  useEffect(() => {
+    if (target === null) return;
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      setV(target);
+      return;
+    }
+    let raf = 0;
+    const start = performance.now();
+    const step = (t: number) => {
+      const p = Math.min(1, (t - start) / 650);
+      setV(target * (1 - Math.pow(1 - p, 3)));
+      if (p < 1) raf = requestAnimationFrame(step);
+    };
+    raf = requestAnimationFrame(step);
+    return () => cancelAnimationFrame(raf);
+  }, [target]);
+  return v;
+}
+
+/** "The price you see" vs "the first-year cost", as two bars. */
+function PriceVsYear({ result }: { result: CheckResult }) {
+  const c = result.costs;
+  const seen = c.recurring ?? c.due_today;
+  const year = c.first_year_total;
+  const yearShown = useCountUp(year);
+  if (seen === null || year === null || year <= 0) return null;
+  const seenLabel = c.recurring !== null ? `${money(c.recurring, c.currency)}${perPeriod(c.billing_period)}` : money(seen, c.currency);
+  const pct = Math.max(2, Math.min(100, (seen / year) * 100));
+  const same = Math.abs(year - seen) < 0.005;
+  const tone = TONE[result.decision];
+  return (
+    <section aria-labelledby="price-vs-year" className="rounded-2xl border border-line bg-surface-2/60 p-4 sm:p-5">
+      <h3 id="price-vs-year" className="eyebrow text-subtle">
+        The price you see vs the first-year cost
+      </h3>
+      <div className="mt-3 space-y-3">
+        <div>
+          <div className="flex items-baseline justify-between gap-3 text-sm">
+            <span className="text-muted">Price on the page</span>
+            <span className="num font-semibold">{seenLabel}</span>
+          </div>
+          <div className="mt-1.5 h-2.5 overflow-hidden rounded-full bg-line/70" aria-hidden="true">
+            <div className="animate-fill h-full rounded-full bg-muted/70" style={{ width: `${pct}%` }} />
+          </div>
+        </div>
+        <div>
+          <div className="flex items-baseline justify-between gap-3 text-sm">
+            <span className="text-muted">What the first year costs</span>
+            <span className={`num text-xl font-bold tracking-tight ${tone.text}`}>
+              <span aria-hidden="true">{money(Math.round(yearShown * 100) / 100, c.currency)}</span>
+              <span className="sr-only">{money(year, c.currency)}</span>
+            </span>
+          </div>
+          <div className="mt-1.5 h-2.5 overflow-hidden rounded-full bg-line/70" aria-hidden="true">
+            <div className={`animate-fill h-full w-full rounded-full ${tone.dot}`} style={{ animationDelay: "150ms" }} />
+          </div>
+        </div>
+      </div>
+      {!same ? (
+        <p className="mt-3 text-xs text-muted">
+          {seen > 0 ? (
+            <>
+              About <span className="num font-semibold text-fg">{(year / seen).toFixed(year / seen >= 10 ? 0 : 1)}×</span> the
+              price on the page, estimated at the listed price.
+            </>
+          ) : (
+            "Estimated at the listed price."
+          )}
+        </p>
+      ) : (
+        <p className="mt-3 text-xs text-muted">One payment — the price on the page is the whole cost.</p>
+      )}
+    </section>
+  );
 }
 
 export function VerdictCard({
@@ -163,50 +268,60 @@ export function VerdictCard({
     }
   }
 
+  const summary = plainSummary(result, reasons);
+  const fired = [...new Set(reasons.filter((r) => r.severity !== "info").map((r) => RULE_LABEL[r.rule] ?? r.rule))];
+  const primaryIsReminder = trialDays > 0;
+
   return (
-    <article className="card animate-rise scroll-mt-24 overflow-hidden" aria-labelledby="verdict-title">
-      <header className={`flex flex-wrap items-center gap-4 border-b px-5 py-5 sm:px-6 ${tone.box}`}>
-        <span className={tone.text}>
-          <DecisionIcon decision={result.decision} className="h-11 w-11" />
-        </span>
-        <div className="min-w-0 flex-1">
-          <h2 id="verdict-title" className={`text-2xl font-bold tracking-tight sm:text-3xl ${tone.text}`}>
-            {DECISION_LABEL[result.decision]}
+    <article className="card animate-rise scroll-mt-24 overflow-hidden shadow-lift" aria-labelledby="verdict-title">
+      <header className={`relative border-b px-5 pb-6 pt-6 sm:px-7 ${tone.box}`}>
+        <div className="flex flex-wrap items-start justify-between gap-x-6 gap-y-3">
+          <div className="min-w-0 flex-1">
+            <p className="eyebrow text-muted">
+              Guardrail verdict{result.site ? <> · <span className="normal-case tracking-normal">{result.site}</span></> : null}
+            </p>
+            <p className="mt-1 text-sm text-fg/80">{DECISION_HEADLINE[result.decision]}</p>
+          </div>
+          <h2 id="verdict-title" className="shrink-0">
+            <Stamp verdict={result.decision} size="lg" animate />
           </h2>
-          <p className="mt-0.5 text-sm text-fg/80">
-            {DECISION_HEADLINE[result.decision]}
-            {result.site ? <> · <span className="font-medium">{result.site}</span></> : null}
-          </p>
         </div>
-        <p className="text-xs text-muted tabular-nums" title={`Model time ${seconds(result.llm_latency_ms)}`}>
-          {seconds(result.latency_ms)}
+        <p className="mt-4 max-w-2xl text-xl font-semibold leading-snug tracking-tight text-balance sm:text-2xl">
+          {summary}
+        </p>
+        <p className="num mt-3 text-xs text-muted" title={`Model time ${seconds(result.llm_latency_ms)}`}>
+          Checked in {seconds(result.latency_ms)}
+          {fired.length ? <> · {fired.length === 1 ? "Rule" : "Rules"} fired: {fired.join(", ")}</> : null}
         </p>
       </header>
 
-      <div className="space-y-6 px-5 py-5 sm:px-6">
+      <div className="space-y-6 px-5 py-6 sm:px-7">
         {result.intent ? (
           <p className="text-sm text-muted">
             For: <span className="text-fg">{result.intent}</span>
           </p>
         ) : null}
 
-        <dl className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-          <Stat label="Due today" value={money(c.due_today, c.currency)} />
-          <Stat
-            label="Recurring"
-            value={c.recurring === null ? "None" : `${money(c.recurring, c.currency)}${perPeriod(c.billing_period)}`}
-            sub={c.recurring === null && c.billing_period === "one_time" ? "One-time purchase" : undefined}
-          />
-          <Stat
-            label="First-year total"
-            value={money(c.first_year_total, c.currency)}
-            sub={c.first_year_total === null ? undefined : "Estimate at the listed price"}
-            detail={c.first_year_total === null ? undefined : firstYearBreakdown(c)}
-          />
-        </dl>
+        <div className="grid gap-4 lg:grid-cols-[1.1fr_1fr]">
+          <PriceVsYear result={result} />
+          <dl className="grid grid-cols-1 divide-y divide-line rounded-2xl border border-line bg-surface sm:grid-cols-3 sm:divide-x sm:divide-y-0 lg:grid-cols-1 lg:divide-x-0 lg:divide-y">
+            <Stat label="Due today" value={money(c.due_today, c.currency)} />
+            <Stat
+              label="Recurring"
+              value={c.recurring === null ? "None" : `${money(c.recurring, c.currency)}${perPeriod(c.billing_period)}`}
+              sub={c.recurring === null && c.billing_period === "one_time" ? "One-time purchase" : undefined}
+            />
+            <Stat
+              label="First-year total"
+              value={money(c.first_year_total, c.currency)}
+              sub={c.first_year_total === null ? undefined : "Estimate at the listed price"}
+              detail={c.first_year_total === null ? undefined : firstYearBreakdown(c)}
+            />
+          </dl>
+        </div>
 
         <section aria-labelledby="reasons-title">
-          <h3 id="reasons-title" className="mb-3 text-sm font-semibold">
+          <h3 id="reasons-title" className="mb-4 text-base font-semibold">
             {reasons.length === 0 ? "No catches found" : `What Guardrail found (${reasons.length})`}
           </h3>
           {reasons.length === 0 ? (
@@ -217,7 +332,7 @@ export function VerdictCard({
           ) : (
             <ul className="divide-y divide-line">
               {reasons.map((r, i) => (
-                <ReasonRow key={`${r.rule}-${i}`} reason={r} />
+                <ReasonRow key={`${r.rule}-${i}`} reason={r} index={i} />
               ))}
             </ul>
           )}
@@ -230,20 +345,29 @@ export function VerdictCard({
         ) : null}
       </div>
 
-      <footer className="flex flex-col gap-4 border-t border-line bg-surface-2/50 px-5 py-4 sm:px-6">
-        <div className="flex flex-wrap gap-2">
+      <footer className="flex flex-col gap-4 border-t border-line bg-surface-2/50 px-5 py-5 sm:px-7">
+        <div className="flex flex-wrap items-center gap-2">
+          {primaryIsReminder ? (
+            <button type="button" className="btn btn-brand" onClick={downloadIcs}>
+              Download trial reminder (.ics)
+            </button>
+          ) : (
+            <button type="button" className="btn btn-primary" onClick={onReset}>
+              Check another
+            </button>
+          )}
           <button type="button" className="btn btn-secondary" onClick={copy}>
             Copy summary
           </button>
-          {trialDays > 0 ? (
-            <button type="button" className="btn btn-secondary" onClick={downloadIcs}>
-              Download trial reminder (.ics)
+          {primaryIsReminder ? (
+            <button type="button" className="btn btn-secondary" onClick={onReset}>
+              Check another
             </button>
           ) : null}
           {result.decision !== "ALLOW" && result.id ? (
             <button
               type="button"
-              className="btn btn-secondary"
+              className="btn btn-ghost sm:ml-auto"
               onClick={approve}
               disabled={approving || approved}
               aria-live="polite"
@@ -251,9 +375,6 @@ export function VerdictCard({
               {approved ? "Approved anyway ✓" : approving ? "Recording…" : "Approve anyway"}
             </button>
           ) : null}
-          <button type="button" className="btn btn-ghost sm:ml-auto" onClick={onReset}>
-            Check another
-          </button>
         </div>
         <p className="text-xs text-subtle">
           Read by {modelName(result.model)} in {seconds(result.llm_latency_ms)} · rules applied by

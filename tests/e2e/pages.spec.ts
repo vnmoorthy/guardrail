@@ -14,12 +14,17 @@ test("connect page shows status and every copy button copies its block", async (
   await expect(page.getByText("Running · v")).toBeVisible();
   await expect(page.getByText("Fireworks API key")).toBeVisible();
 
-  const blocks: { label: string; expect: RegExp }[] = [
-    { label: "Terminal", expect: /claude mcp add guardrail -- .*mcp\/server\.ts/ },
-    { label: "claude_desktop_config.json", expect: /"mcpServers"[\s\S]*"guardrail"[\s\S]*server\.ts"/ },
-    { label: "Extension folder", expect: /extension$/ },
+  // Each surface has its own tab; the test prompt sits under the Claude tabs.
+  const blocks: { tab: string; label: string; expect: RegExp }[] = [
+    { tab: "Claude Code", label: "Terminal", expect: /claude mcp add guardrail -- .*mcp\/server\.ts/ },
+    { tab: "Claude Code", label: "Test prompt", expect: /^Buy me ADT's cheapest home security monitoring plan/ },
+    { tab: "Claude Desktop", label: "claude_desktop_config.json", expect: /"mcpServers"[\s\S]*"guardrail"[\s\S]*server\.ts"/ },
+    { tab: "Chrome extension", label: "Extension folder", expect: /extension$/ },
   ];
   for (const b of blocks) {
+    const tab = page.getByRole("tab", { name: b.tab });
+    await tab.click();
+    await expect(tab).toHaveAttribute("aria-selected", "true");
     const btn = page.getByRole("button", { name: `Copy ${b.label}`, exact: true });
     await expect(btn).toBeVisible();
     await btn.click();
@@ -28,6 +33,10 @@ test("connect page shows status and every copy button copies its block", async (
     const clip = await page.evaluate(() => navigator.clipboard.readText());
     expect(clip).toMatch(b.expect);
   }
+  // Deep links open the matching tab; the live panel waits for a first check.
+  await page.goto("/connect#extension");
+  await expect(page.getByRole("tab", { name: "Chrome extension" })).toHaveAttribute("aria-selected", "true");
+  await expect(page.getByText(/Waiting for a check from the Chrome extension/)).toBeVisible();
 });
 
 test("404 page renders for an unknown route with working links", async ({ page }) => {
@@ -63,8 +72,7 @@ test.describe("mobile 390px layout", () => {
     });
   }
 
-  // Fixed: example chips now wrap (max-w-full whitespace-normal) and the checker
-  // column has min-w-0, so the home page fits a 390px viewport.
+  // Example cards, the checkpoint replay and the verdict card all fit 390px.
   test("/ has no horizontal scroll at 390px", async ({ page }) => {
     await page.goto("/");
     await page.waitForLoadState("networkidle");
@@ -77,7 +85,7 @@ test.describe("mobile 390px layout", () => {
 
   test("home checker works on mobile: chip → verdict card fits the viewport", async ({ page }) => {
     await page.goto("/");
-    await page.getByRole("button", { name: "The Pragmatic Programmer, 20th Anniversary Edition (ebook)", exact: true }).click();
+    await page.getByRole("button", { name: /Pragmatic Programmer.*see what it hides/ }).click();
     const card = page.locator("article[aria-labelledby='verdict-title']");
     await expect(card).toBeVisible({ timeout: 60_000 });
     await expect(card.getByRole("heading", { level: 2 })).toHaveText(/^Allow$/);

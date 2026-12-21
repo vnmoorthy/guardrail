@@ -7,11 +7,22 @@ export const CHIPS = {
   pragprog: "The Pragmatic Programmer, 20th Anniversary Edition (ebook)",
 } as const;
 
-/** Put the server back to default rules and an empty activity log. */
+/** Example cards are named "<title> — see what it hides"; match on the title. */
+export function chipName(title: string): RegExp {
+  return new RegExp(`^${title.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")} — see what it hides$`);
+}
+
+/**
+ * Put the server back to default rules and an empty activity log. These are
+ * owner actions, so the requests carry the app's own Origin (same-origin), like
+ * the web app's Rules and Activity pages do.
+ */
 export async function resetServer(request: APIRequestContext) {
-  const rules = await request.post("/api/rules/reset");
+  const origin = new URL((await request.get("/api/health")).url()).origin;
+  const headers = { origin, "content-type": "application/json" };
+  const rules = await request.post("/api/rules/reset", { headers, data: {} });
   expect(rules.ok(), `reset rules: HTTP ${rules.status()}`).toBeTruthy();
-  const log = await request.delete("/api/log");
+  const log = await request.delete("/api/log", { headers, data: {} });
   expect(log.ok(), `clear log: HTTP ${log.status()}`).toBeTruthy();
 }
 
@@ -24,7 +35,7 @@ export async function resetServer(request: APIRequestContext) {
  * error panel appears.
  */
 export async function runChip(page: Page, title: string, expectedHeading: RegExp) {
-  const chip = page.getByRole("button", { name: title, exact: true });
+  const chip = page.getByRole("button", { name: chipName(title) });
   const card = page.locator("article[aria-labelledby='verdict-title']");
   // Scoped to #main so Next.js's own <next-route-announcer role="alert"> is ignored.
   const alert = page.locator("#main [role='alert']");
