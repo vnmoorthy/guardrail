@@ -126,3 +126,15 @@ describe("activity log", () => {
     await expect(approveOverride("missing", "web")).rejects.toThrow(/isn't in the activity log/);
   });
 });
+
+describe("file modes", () => {
+  it("writes rules.json and activity_log.json owner-only (0600)", async () => {
+    const { statSync, readdirSync } = await import("fs");
+    await updateRule("monthly_budget_usd", 250);
+    await appendLog(entry("BLOCK"));
+    const home = process.env.GUARDRAIL_HOME as string;
+    const files = readdirSync(home, { recursive: true }).map(String).filter((f) => /(?:rules|activity_log)\.json$/.test(f));
+    expect(files.length).toBe(2);
+    for (const f of files) expect(statSync(path.join(home, f)).mode & 0o777).toBe(0o600);
+  });
+});

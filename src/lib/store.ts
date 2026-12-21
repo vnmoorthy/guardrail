@@ -35,7 +35,9 @@ export const DEFAULT_RULES: Rules = {
 async function writeJsonAtomic(file: string, data: unknown): Promise<void> {
   await fs.mkdir(path.dirname(file), { recursive: true });
   const tmp = `${file}.${process.pid}.${Date.now()}.tmp`;
-  await fs.writeFile(tmp, JSON.stringify(data, null, 2) + "\n");
+  // Owner-only, like the owner token: rules and the activity log are private.
+  await fs.writeFile(tmp, JSON.stringify(data, null, 2) + "\n", { mode: 0o600 });
+  await fs.chmod(tmp, 0o600);
   await fs.rename(tmp, file);
 }
 
