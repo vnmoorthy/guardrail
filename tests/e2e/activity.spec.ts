@@ -17,13 +17,51 @@ test("activity shows checks, filters by decision and override, and clears", asyn
   await blockCard.getByRole("button", { name: "Approve anyway" }).click();
   await expect(blockCard.getByRole("button", { name: "Approved anyway ✓" })).toBeDisabled();
 
+  const logged = (await (await page.request.get("/api/log")).json()).entries;
+  expect(logged.map((e) => `${e.kind}:${e.decision}:${e.site}`)).toHaveLength(3);
+
   await page.goto("/activity");
-  const list = page.locator("ul.divide-y li");
+  const list = page.getByRole("list", { name: "Activity entries" }).getByRole("listitem");
   await expect(list).toHaveCount(3);
   await expect(page.getByText(/pragprog\.com/)).toBeVisible();
   await expect(page.getByText(/adt\.com/).first()).toBeVisible();
   await expect(page.getByText(/You went ahead despite Block/i)).toBeVisible();
-  await expect(page.getByText(/^Web/).first()).toBeVisible();
+  await expect(list.getByText(/^Web/).first()).toBeVisible();
+
+  // Summary tiles come from the real log: 2 checks, 1 blocked, 0 asked, 1 approved anyway.
+  const summary = page.locator("dl[aria-label='Summary']");
+  await expect(summary).toContainText(/Checks\s*2/);
+  await expect(summary).toContainText(/Blocked\s*1/);
+  await expect(summary).toContainText(/Asked you\s*0/);
+  await expect(summary).toContainText(/Approved anyway\s*1/);
+  await expect(summary).not.toContainText(/saved/i);
+
+  // Search narrows by site, request or reason.
+  const search = page.getByRole("searchbox", { name: "Search activity" });
+  await search.fill("pragprog");
+  await expect(list).toHaveCount(1);
+  await search.fill("no-such-merchant");
+  await expect(page.getByText("Nothing matches this filter")).toBeVisible();
+  await page.getByRole("button", { name: "Show everything" }).click();
+  await expect(search).toHaveValue("");
+  await expect(list).toHaveCount(3);
+
+  // Source filter: nothing came from an AI agent in this test.
+  const sourceSel = page.getByRole("combobox", { name: "Filter by source" });
+  await sourceSel.selectOption("mcp");
+  await expect(page.getByText("Nothing matches this filter")).toBeVisible();
+  await sourceSel.selectOption("web");
+  await expect(list).toHaveCount(3);
+  await sourceSel.selectOption("any");
+
+  // Rows expand to show the detail.
+  const firstRow = list.first().getByRole("button").first();
+  await expect(firstRow).toHaveAttribute("aria-expanded", "false");
+  await firstRow.click();
+  await expect(firstRow).toHaveAttribute("aria-expanded", "true");
+  await expect(list.first().getByText("Asked to", { exact: true })).toBeVisible();
+  await firstRow.click();
+  await expect(firstRow).toHaveAttribute("aria-expanded", "false");
 
   // Filter: Block shows only the check (not the override).
   await page.getByRole("button", { name: /^Block/ }).click();
@@ -58,6 +96,7 @@ test("activity shows checks, filters by decision and override, and clears", asyn
   await page.locator("button.btn-danger", { hasText: "Clear log" }).click();
   await expect(page.getByText("Activity log cleared")).toBeVisible();
   await expect(page.getByText("No checks yet")).toBeVisible();
+  await expect(page.locator("#main").getByRole("link", { name: "Connect an agent" })).toHaveAttribute("href", "/connect");
   await expect(page.locator("#main").getByRole("link", { name: "Check a page" })).toBeVisible();
 
   // Server log is empty too.

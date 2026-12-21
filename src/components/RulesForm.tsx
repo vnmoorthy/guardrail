@@ -2,6 +2,8 @@
 
 import { useEffect, useMemo, useState } from "react";
 import type { Rules } from "@/lib/types";
+import { RulesPreview } from "./rules/RulesPreview";
+import { summarySentence } from "./rules/summary";
 import { Switch } from "./Switch";
 import { useToast } from "./Toast";
 
@@ -53,6 +55,42 @@ function validate(d: Draft): { rules?: Rules; errors: Errors } {
   };
 }
 
+const same = (a: Rules | null | undefined, b: Rules | null | undefined) =>
+  Boolean(a && b && JSON.stringify(a) === JSON.stringify(b));
+
+type PresetId = "strict" | "balanced" | "relaxed";
+
+const PRESETS: { id: PresetId; name: string; blurb: string; rules?: Rules }[] = [
+  {
+    id: "strict",
+    name: "Strict",
+    blurb: "$50 limit, no subscriptions, no lock-ins.",
+    rules: {
+      monthly_budget_usd: 50,
+      allow_subscriptions: "block",
+      max_commitment_months: 1,
+      block_if_early_termination_fee: true,
+      max_added_fees_percent: 5,
+      require_trial_reminder: true,
+    },
+  },
+  // Balanced is the server's defaults (rules.json), filled in once loaded.
+  { id: "balanced", name: "Balanced", blurb: "The defaults: ask before subscriptions and trials." },
+  {
+    id: "relaxed",
+    name: "Relaxed",
+    blurb: "$250 limit, subscriptions OK, up to a year.",
+    rules: {
+      monthly_budget_usd: 250,
+      allow_subscriptions: "allow",
+      max_commitment_months: 12,
+      block_if_early_termination_fee: false,
+      max_added_fees_percent: 15,
+      require_trial_reminder: false,
+    },
+  },
+];
+
 const SUBSCRIPTION_OPTIONS: { value: Rules["allow_subscriptions"]; label: string; hint: string }[] = [
   { value: "allow", label: "Allow", hint: "Subscriptions pass if every other rule passes." },
   { value: "ask", label: "Ask me", hint: "Any recurring charge needs your OK." },
@@ -73,9 +111,9 @@ function Row({
   children: React.ReactNode;
 }) {
   return (
-    <div className="grid gap-3 py-5 sm:grid-cols-[1fr_15rem] sm:items-start sm:gap-8">
+    <div className="grid gap-3 py-6 sm:grid-cols-[1fr_16rem] sm:items-start sm:gap-8">
       <div>
-        <label id={`${id}-label`} htmlFor={id} className="font-medium">
+        <label id={`${id}-label`} htmlFor={id} className="font-semibold">
           {title}
         </label>
         <p id={`${id}-help`} className="mt-1 text-sm leading-relaxed text-muted">
@@ -94,44 +132,72 @@ function Row({
   );
 }
 
-function NumberField({
+/** A slider for the common range plus a number box for exact (or out-of-range) values. */
+function SliderField({
   id,
   value,
   onChange,
+  min,
+  max,
+  step,
   prefix,
   suffix,
   error,
-  step,
+  format,
 }: {
   id: string;
   value: string;
   onChange: (v: string) => void;
+  min: number;
+  max: number;
+  step: number;
   prefix?: string;
   suffix?: string;
   error?: string;
-  step?: string;
+  format: (n: number) => string;
 }) {
+  const n = Number(value);
+  const sliderValue = Number.isFinite(n) && value.trim() !== "" ? Math.min(max, Math.max(min, n)) : min;
   return (
-    <div className="relative">
-      {prefix ? (
-        <span className="pointer-events-none absolute inset-y-0 left-3 flex items-center text-muted">{prefix}</span>
-      ) : null}
+    <div>
+      <div className="relative">
+        {prefix ? (
+          <span className="pointer-events-none absolute inset-y-0 left-3 flex items-center text-muted">{prefix}</span>
+        ) : null}
+        <input
+          id={id}
+          type="number"
+          inputMode="decimal"
+          step={step}
+          min={min}
+          className={`field num text-lg font-semibold ${prefix ? "pl-7" : ""} ${suffix ? "pr-24" : ""}`}
+          value={value}
+          onChange={(e) => onChange(e.target.value)}
+          aria-invalid={error ? true : undefined}
+          aria-describedby={`${id}-help${error ? ` ${id}-error` : ""}`}
+        />
+        {suffix ? (
+          <span className="pointer-events-none absolute inset-y-0 right-3 flex items-center text-sm text-muted">
+            {suffix}
+          </span>
+        ) : null}
+      </div>
       <input
-        id={id}
-        type="number"
-        inputMode="decimal"
+        id={`${id}-range`}
+        type="range"
+        min={min}
+        max={max}
         step={step}
-        className={`field tabular-nums ${prefix ? "pl-7" : ""} ${suffix ? "pr-20" : ""}`}
-        value={value}
+        value={sliderValue}
         onChange={(e) => onChange(e.target.value)}
-        aria-invalid={error ? true : undefined}
-        aria-describedby={`${id}-help${error ? ` ${id}-error` : ""}`}
+        aria-labelledby={`${id}-label`}
+        aria-valuetext={Number.isFinite(n) ? format(n) : undefined}
+        className="mt-3 block w-full accent-[var(--brand)]"
       />
-      {suffix ? (
-        <span className="pointer-events-none absolute inset-y-0 right-3 flex items-center text-sm text-muted">
-          {suffix}
-        </span>
-      ) : null}
+      <div className="mt-0.5 flex justify-between text-[11px] text-subtle num" aria-hidden="true">
+        <span>{format(min)}</span>
+        <span>{format(max)}+</span>
+      </div>
     </div>
   );
 }
@@ -165,8 +231,12 @@ export function RulesForm() {
   }, []);
 
   const { rules: valid, errors } = useMemo(() => (draft ? validate(draft) : { errors: {} as Errors }), [draft]);
-  const dirty = Boolean(draft && saved && JSON.stringify(validate(draft).rules ?? draft) !== JSON.stringify(saved));
-  const isDefault = Boolean(saved && defaults && JSON.stringify(saved) === JSON.stringify(defaults));
+  const dirty = Boolean(draft && saved && JSON.stringify(valid ?? draft) !== JSON.stringify(saved));
+  const isDefault = same(saved, defaults);
+  const presets = PRESETS.map((p) => ({ ...p, rules: p.id === "balanced" ? defaults ?? undefined : p.rules }));
+  const activePreset = presets.find((p) => same(p.rules, valid))?.id ?? null;
+  /** What the summary and preview describe: the draft if it is valid, else the saved rules. */
+  const shown = valid ?? saved;
 
   const set = <K extends keyof Draft>(k: K, v: Draft[K]) => setDraft((d) => (d ? { ...d, [k]: v } : d));
   const err = (k: keyof Draft) => (showErrors ? errors[k] : undefined);
@@ -227,7 +297,7 @@ export function RulesForm() {
     );
   }
 
-  if (!draft) {
+  if (!draft || !shown) {
     return (
       <div className="card mt-8 space-y-6 p-6" aria-busy="true" aria-label="Loading your rules">
         {[0, 1, 2, 3].map((i) => (
@@ -239,162 +309,244 @@ export function RulesForm() {
 
   return (
     <form onSubmit={save} className="mt-8" noValidate>
-      <div className="card divide-y divide-line px-5 sm:px-6">
-        <Row
-          id="rule-budget"
-          title="Spending limit per purchase"
-          help="Blocks anything that costs more than this — the one-time price, or the monthly cost of a subscription (annual plans are divided by 12)."
-          error={err("monthly_budget_usd")}
-        >
-          <NumberField
-            id="rule-budget"
-            prefix="$"
-            step="1"
-            value={draft.monthly_budget_usd}
-            onChange={(v) => set("monthly_budget_usd", v)}
-            error={err("monthly_budget_usd")}
-          />
-        </Row>
-
-        <fieldset className="grid gap-3 py-5 sm:grid-cols-[1fr_15rem] sm:items-start sm:gap-8">
-          <div>
-            <legend className="font-medium">Subscriptions</legend>
-            <p className="mt-1 text-sm leading-relaxed text-muted">
-              {SUBSCRIPTION_OPTIONS.find((o) => o.value === draft.allow_subscriptions)?.hint}
+      <div className="grid gap-8 lg:grid-cols-[minmax(0,1fr)_21rem]">
+        <div className="min-w-0 space-y-6">
+          {/* The rules in one sentence. */}
+          <section aria-labelledby="rules-summary-title" className="surface-ink rounded-2xl p-6 shadow-lift sm:p-7">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h2 id="rules-summary-title" className="eyebrow text-ink-muted">
+                In plain words
+              </h2>
+              {dirty ? (
+                <span className="eyebrow rounded-full bg-[color-mix(in_oklab,var(--ask)_22%,transparent)] px-2.5 py-1 text-[#f4c56e]">
+                  Not saved yet
+                </span>
+              ) : null}
+            </div>
+            <p className="mt-3 text-lg leading-relaxed text-pretty sm:text-xl" aria-live="polite">
+              {summarySentence(shown)
+                .split(/(\$[\d,.]+(?: a month)?|\d+%|\d+ months|any month)/)
+                .map((part, i) =>
+                  i % 2 ? (
+                    <mark key={i} className="hl num bg-transparent font-semibold">
+                      {part}
+                    </mark>
+                  ) : (
+                    part
+                  )
+                )}
             </p>
-          </div>
-          <div className="grid grid-cols-3 rounded-lg bg-surface-2 p-1" role="radiogroup" aria-label="Subscriptions">
-            {SUBSCRIPTION_OPTIONS.map((o) => (
-              <label
-                key={o.value}
-                className={`cursor-pointer rounded-md px-2 py-1.5 text-center text-sm font-medium transition-colors has-[:focus-visible]:outline has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-[var(--ring)] ${
-                  draft.allow_subscriptions === o.value ? "bg-surface text-fg shadow-sm" : "text-muted hover:text-fg"
-                }`}
-              >
-                <input
-                  type="radio"
-                  name="allow_subscriptions"
-                  value={o.value}
-                  checked={draft.allow_subscriptions === o.value}
-                  onChange={() => set("allow_subscriptions", o.value)}
-                  className="sr-only"
-                />
-                {o.label}
-              </label>
-            ))}
-          </div>
-        </fieldset>
+          </section>
 
-        <Row
-          id="rule-commitment"
-          title="Longest commitment"
-          help="Blocks plans that lock you in for longer, like an “annual plan, billed monthly”. 1 month means cancel-anytime only."
-          error={err("max_commitment_months")}
-        >
-          <NumberField
-            id="rule-commitment"
-            suffix={draft.max_commitment_months === "1" ? "month" : "months"}
-            step="1"
-            value={draft.max_commitment_months}
-            onChange={(v) => set("max_commitment_months", v)}
-            error={err("max_commitment_months")}
-          />
-        </Row>
+          {/* Presets fill the fields; Save still applies them. */}
+          <fieldset>
+            <legend className="font-semibold">Start from a preset</legend>
+            <p className="mt-1 text-sm text-muted">Presets fill in the rules below. Nothing changes until you save.</p>
+            <div className="mt-3 grid gap-2 sm:grid-cols-3">
+              {presets.map((p) => (
+                <button
+                  key={p.id}
+                  type="button"
+                  aria-pressed={activePreset === p.id}
+                  disabled={!p.rules}
+                  onClick={() => {
+                    if (!p.rules) return;
+                    setDraft(toDraft(p.rules));
+                    setShowErrors(false);
+                  }}
+                  className={`card card-lift rounded-xl px-4 py-3 text-left ${
+                    activePreset === p.id ? "border-brand! ring-2 ring-[var(--ring)]/30" : ""
+                  }`}
+                >
+                  <span className="flex items-center justify-between font-semibold">
+                    {p.name}
+                    {activePreset === p.id ? (
+                      <span className="eyebrow text-brand" aria-hidden="true">
+                        Selected
+                      </span>
+                    ) : null}
+                  </span>
+                  <span className="mt-0.5 block text-sm text-muted">{p.blurb}</span>
+                </button>
+              ))}
+            </div>
+          </fieldset>
 
-        <Row
-          id="rule-fees"
-          title="Added fees limit"
-          help="Blocks purchases where mandatory extra fees (service, activation, resort…) add more than this share of the price. Fees within the limit are noted."
-          error={err("max_added_fees_percent")}
-        >
-          <NumberField
-            id="rule-fees"
-            suffix="% of price"
-            step="1"
-            value={draft.max_added_fees_percent}
-            onChange={(v) => set("max_added_fees_percent", v)}
-            error={err("max_added_fees_percent")}
-          />
-        </Row>
+          <div className="card divide-y divide-line px-5 sm:px-6">
+            <Row
+              id="rule-budget"
+              title="Spending limit per purchase"
+              help="Blocks anything that costs more than this — the one-time price, or the monthly cost of a subscription (annual plans are divided by 12)."
+              error={err("monthly_budget_usd")}
+            >
+              <SliderField
+                id="rule-budget"
+                prefix="$"
+                min={5}
+                max={500}
+                step={5}
+                format={(n) => `$${n}`}
+                value={draft.monthly_budget_usd}
+                onChange={(v) => set("monthly_budget_usd", v)}
+                error={err("monthly_budget_usd")}
+              />
+            </Row>
 
-        <div className="flex items-start justify-between gap-6 py-5">
-          <div>
-            <p id="rule-etf-label" className="font-medium">
-              Block early-termination fees
-            </p>
-            <p id="rule-etf-help" className="mt-1 text-sm leading-relaxed text-muted">
-              Any fee for cancelling before the term ends is a Block.
-            </p>
+            <fieldset className="grid gap-3 py-6 sm:grid-cols-[1fr_16rem] sm:items-start sm:gap-8">
+              <div>
+                <legend className="font-semibold">Subscriptions</legend>
+                <p className="mt-1 text-sm leading-relaxed text-muted">
+                  {SUBSCRIPTION_OPTIONS.find((o) => o.value === draft.allow_subscriptions)?.hint}
+                </p>
+              </div>
+              <div className="grid grid-cols-3 rounded-xl bg-surface-2 p-1" role="radiogroup" aria-label="Subscriptions">
+                {SUBSCRIPTION_OPTIONS.map((o) => (
+                  <label
+                    key={o.value}
+                    className={`cursor-pointer rounded-lg px-2 py-2 text-center text-sm font-semibold transition-colors has-[:focus-visible]:outline has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-[var(--ring)] ${
+                      draft.allow_subscriptions === o.value
+                        ? `bg-surface shadow-sm ${o.value === "allow" ? "text-allow" : o.value === "ask" ? "text-ask" : "text-block"}`
+                        : "text-muted hover:text-fg"
+                    }`}
+                  >
+                    <input
+                      type="radio"
+                      name="allow_subscriptions"
+                      value={o.value}
+                      checked={draft.allow_subscriptions === o.value}
+                      onChange={() => set("allow_subscriptions", o.value)}
+                      className="sr-only"
+                    />
+                    {o.label}
+                  </label>
+                ))}
+              </div>
+            </fieldset>
+
+            <Row
+              id="rule-commitment"
+              title="Longest commitment"
+              help="Blocks plans that lock you in for longer, like an “annual plan, billed monthly”. 1 month means cancel-anytime only."
+              error={err("max_commitment_months")}
+            >
+              <SliderField
+                id="rule-commitment"
+                suffix={draft.max_commitment_months === "1" ? "month" : "months"}
+                min={1}
+                max={36}
+                step={1}
+                format={(n) => `${n} mo`}
+                value={draft.max_commitment_months}
+                onChange={(v) => set("max_commitment_months", v)}
+                error={err("max_commitment_months")}
+              />
+            </Row>
+
+            <Row
+              id="rule-fees"
+              title="Added fees limit"
+              help="Blocks purchases where mandatory extra fees (service, activation, resort…) add more than this share of the price. Fees within the limit are noted."
+              error={err("max_added_fees_percent")}
+            >
+              <SliderField
+                id="rule-fees"
+                suffix="% of price"
+                min={0}
+                max={50}
+                step={1}
+                format={(n) => `${n}%`}
+                value={draft.max_added_fees_percent}
+                onChange={(v) => set("max_added_fees_percent", v)}
+                error={err("max_added_fees_percent")}
+              />
+            </Row>
+
+            <div className="flex items-start justify-between gap-6 py-6">
+              <div>
+                <p id="rule-etf-label" className="font-semibold">
+                  Block early-termination fees
+                </p>
+                <p id="rule-etf-help" className="mt-1 text-sm leading-relaxed text-muted">
+                  Any fee for cancelling before the term ends is a Block.
+                </p>
+              </div>
+              <Switch
+                id="rule-etf"
+                checked={draft.block_if_early_termination_fee}
+                onChange={(v) => set("block_if_early_termination_fee", v)}
+                labelledBy="rule-etf-label"
+                describedBy="rule-etf-help"
+              />
+            </div>
+
+            <div className="flex items-start justify-between gap-6 py-6">
+              <div>
+                <p id="rule-trial-label" className="font-semibold">
+                  Ask before free trials
+                </p>
+                <p id="rule-trial-help" className="mt-1 text-sm leading-relaxed text-muted">
+                  A trial that turns into a charge needs your OK, and you get a calendar reminder to cancel
+                  in time. Off: trials are noted but don&apos;t change the answer.
+                </p>
+              </div>
+              <Switch
+                id="rule-trial"
+                checked={draft.require_trial_reminder}
+                onChange={(v) => set("require_trial_reminder", v)}
+                labelledBy="rule-trial-label"
+                describedBy="rule-trial-help"
+              />
+            </div>
           </div>
-          <Switch
-            id="rule-etf"
-            checked={draft.block_if_early_termination_fee}
-            onChange={(v) => set("block_if_early_termination_fee", v)}
-            labelledBy="rule-etf-label"
-            describedBy="rule-etf-help"
-          />
         </div>
 
-        <div className="flex items-start justify-between gap-6 py-5">
-          <div>
-            <p id="rule-trial-label" className="font-medium">
-              Ask before free trials
-            </p>
-            <p id="rule-trial-help" className="mt-1 text-sm leading-relaxed text-muted">
-              A trial that turns into a charge needs your OK, and you get a calendar reminder to cancel
-              in time. Off: trials are noted but don&apos;t change the answer.
-            </p>
-          </div>
-          <Switch
-            id="rule-trial"
-            checked={draft.require_trial_reminder}
-            onChange={(v) => set("require_trial_reminder", v)}
-            labelledBy="rule-trial-label"
-            describedBy="rule-trial-help"
-          />
-        </div>
+        <aside className="min-w-0 lg:sticky lg:top-20 lg:self-start">
+          <RulesPreview draft={shown} saved={saved} dirty={dirty} />
+        </aside>
       </div>
 
-      <div className="mt-5 flex flex-wrap items-center gap-3">
-        <button type="submit" className="btn btn-primary" disabled={saving || !dirty}>
-          {saving ? "Saving…" : "Save rules"}
-        </button>
-        {dirty ? (
-          <button
-            type="button"
-            className="btn btn-ghost"
-            onClick={() => {
-              if (saved) setDraft(toDraft(saved));
-              setShowErrors(false);
-            }}
-          >
-            Discard changes
+      <div className="sticky bottom-0 z-10 -mx-4 mt-6 border-t border-line bg-bg/90 px-4 py-4 backdrop-blur sm:-mx-6 sm:px-6">
+        <div className="flex flex-wrap items-center gap-3">
+          <button type="submit" className="btn btn-primary btn-lg" disabled={saving || !dirty}>
+            {saving ? "Saving…" : "Save rules"}
           </button>
-        ) : (
-          <span className="text-sm text-subtle">All changes saved</span>
-        )}
-        <div className="ml-auto flex items-center gap-2">
-          {confirmReset ? (
-            <>
-              <span className="text-sm text-muted">Reset every rule?</span>
-              <button type="button" className="btn btn-danger h-9" onClick={reset} disabled={saving}>
-                Reset
-              </button>
-              <button type="button" className="btn btn-ghost h-9" onClick={() => setConfirmReset(false)}>
-                Cancel
-              </button>
-            </>
-          ) : (
+          {dirty ? (
             <button
               type="button"
               className="btn btn-ghost"
-              onClick={() => setConfirmReset(true)}
-              disabled={saving || isDefault}
-              title={isDefault ? "Your rules are already the defaults" : undefined}
+              onClick={() => {
+                if (saved) setDraft(toDraft(saved));
+                setShowErrors(false);
+              }}
             >
-              Reset to defaults
+              Discard changes
             </button>
+          ) : (
+            <span className="text-sm text-subtle max-sm:sr-only">All changes saved</span>
           )}
+          <div className="ml-auto flex items-center gap-2">
+            {confirmReset ? (
+              <>
+                <span className="text-sm text-muted">Reset every rule?</span>
+                <button type="button" className="btn btn-danger h-9" onClick={reset} disabled={saving}>
+                  Reset
+                </button>
+                <button type="button" className="btn btn-ghost h-9" onClick={() => setConfirmReset(false)}>
+                  Cancel
+                </button>
+              </>
+            ) : (
+              <button
+                type="button"
+                className="btn btn-ghost"
+                onClick={() => setConfirmReset(true)}
+                disabled={saving || isDefault}
+                title={isDefault ? "Your rules are already the defaults" : undefined}
+              >
+                Reset to defaults
+              </button>
+            )}
+          </div>
         </div>
       </div>
     </form>

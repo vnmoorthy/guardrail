@@ -1,0 +1,19 @@
+/* The "approved anyway" stamp: the user's own mark, in ink rather than a verdict colour. */
+.approved {
+  color: var(--fg);
+  transform: rotate(-3deg);
+}
+
+/* Empty-state receipt sits slightly askew, like a slip waiting on the counter. */
+.ghostReceipt {
+  transform: rotate(2deg);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .ghostReceipt {
+    transition: transform 300ms cubic-bezier(0.2, 0.8, 0.2, 1);
+  }
+  .ghostReceipt:hover {
+    transform: rotate(0deg) translateY(-2px);
+  }
+}

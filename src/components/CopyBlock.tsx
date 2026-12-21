@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { useToast } from "./Toast";
 
-export function CopyBlock({ label, code }: { label: string; code: string }) {
+export function CopyBlock({ label, code, wrap }: { label: string; code: string; wrap?: boolean }) {
   const toast = useToast();
   const [copied, setCopied] = useState(false);
   async function copy() {
@@ -24,7 +24,7 @@ export function CopyBlock({ label, code }: { label: string; code: string }) {
           {copied ? "Copied ✓" : "Copy"}
         </button>
       </div>
-      <pre className="overflow-x-auto px-3 py-3 font-mono text-[13px] leading-relaxed">
+      <pre className={`overflow-x-auto px-3 py-3 font-mono text-[13px] leading-relaxed ${wrap ? "whitespace-pre-wrap break-words" : ""}`}>
         <code>{code}</code>
       </pre>
     </div>

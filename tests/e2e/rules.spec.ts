@@ -58,3 +58,67 @@ test("commitment field says 'month' for 1 and 'months' for more", async ({ page 
   await input.fill("12");
   await expect(page.getByText(/^months$/).first()).toBeVisible();
 });
+
+test("presets fill the fields without saving; the preview re-judges the saved examples live", async ({ page }) => {
+  await page.goto("/rules");
+  await expect(page.locator("#rule-budget")).toHaveValue("100");
+  // Plain-language summary of the saved rules.
+  await expect(page.getByText(/Guardrail will block anything over/)).toContainText("$100");
+  await expect(page.getByRole("button", { name: /^Balanced/ })).toHaveAttribute("aria-pressed", "true");
+
+  const preview = page.getByRole("region", { name: /Under your saved rules|With these changes/ });
+  const stamp = (id: string) => page.getByTestId(`preview-${id}`);
+  await expect(stamp("01-annual-contract-adt-monitoring")).toHaveText("Block");
+  await expect(stamp("02-free-trial-coursera-plus")).toHaveText("Ask me");
+  await expect(stamp("03-one-time-purchase-pragprog")).toHaveText("Allow");
+
+  // Strict preset: fields change, nothing is saved yet.
+  await page.getByRole("button", { name: /^Strict/ }).click();
+  await expect(page.locator("#rule-budget")).toHaveValue("50");
+  await expect(page.getByRole("radio", { name: "Block" })).toBeChecked();
+  await expect(page.getByText("Not saved yet")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Save rules" })).toBeEnabled();
+  await expect(preview.getByRole("heading", { name: "With these changes" })).toBeVisible();
+  await expect(stamp("02-free-trial-coursera-plus")).toHaveText("Block");
+  await expect(page.getByText(/Saved rules: Ask me → now Block/)).toBeVisible();
+  let server = await (await page.request.get("/api/rules")).json();
+  expect(server.rules.monthly_budget_usd).toBe(100);
+
+  // Relaxed preset lets the trial through; ADT's $599 still breaks the limit.
+  await page.getByRole("button", { name: /^Relaxed/ }).click();
+  await expect(page.locator("#rule-budget")).toHaveValue("250");
+  await expect(stamp("02-free-trial-coursera-plus")).toHaveText("Allow");
+  await expect(stamp("01-annual-contract-adt-monitoring")).toHaveText("Block");
+
+  // A typed edit drives the preview too: $20 blocks the $39.99 ebook.
+  await page.locator("#rule-budget").fill("20");
+  await expect(stamp("03-one-time-purchase-pragprog")).toHaveText("Block");
+  await expect(page.getByText(/Guardrail will block anything over/)).toContainText("$20");
+
+  // Slider and number box stay in sync.
+  await expect(page.locator("#rule-budget-range")).toHaveValue("20");
+
+  // Discard restores the saved rules; still nothing written.
+  await page.getByRole("button", { name: "Discard changes" }).click();
+  await expect(page.locator("#rule-budget")).toHaveValue("100");
+  await expect(page.getByText("All changes saved")).toBeVisible();
+  server = await (await page.request.get("/api/rules")).json();
+  expect(server.rules.monthly_budget_usd).toBe(100);
+
+  // A preset still needs Save, and Save persists it.
+  await page.getByRole("button", { name: /^Strict/ }).click();
+  await page.getByRole("button", { name: "Save rules" }).click();
+  await expect(page.getByText("Rules saved — every new check uses them")).toBeVisible();
+  server = await (await page.request.get("/api/rules")).json();
+  expect(server.rules).toMatchObject({ monthly_budget_usd: 50, allow_subscriptions: "block" });
+});
+
+test("invalid values show an error and are not saved", async ({ page }) => {
+  await page.goto("/rules");
+  await page.locator("#rule-fees").fill("150");
+  await page.getByRole("button", { name: "Save rules" }).click();
+  await expect(page.getByText("Enter a percentage from 0 to 100.")).toBeVisible();
+  await expect(page.locator("#rule-fees")).toHaveAttribute("aria-invalid", "true");
+  const server = await (await page.request.get("/api/rules")).json();
+  expect(server.rules.max_added_fees_percent).toBe(10);
+});

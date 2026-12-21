@@ -1,0 +1,192 @@
+[
+  {
+    "id": "01-annual-contract-adt-monitoring",
+    "title": "ADT Pro Install monitoring plans",
+    "intent": "buy me the cheapest home security monitoring plan",
+    "sourceUrl": "https://www.adt.com/monitoring-plans-security-services",
+    "fetchedAt": "2026-12-20T23:26:54Z",
+    "checkedAt": "2026-12-21T01:26:28.996Z",
+    "model": "accounts/fireworks/routers/glm-5p3-flash-ultrafast",
+    "decisionUnderDefaults": "BLOCK",
+    "extraction": {
+      "currency": "USD",
+      "price_today": {
+        "value": 599,
+        "quote": "Req. min $599 pro installed system purchase"
+      },
+      "recurring_price": {
+        "value": 49.99,
+        "quote": "Pro Monitoring starts at $49.99 for Pro Install"
+      },
+      "billing_period": {
+        "value": "monthly",
+        "quote": "36 mo. pro monitoring plan at $59.99/mo"
+      },
+      "trial_converts_on_or_after": {
+        "value": null,
+        "quote": null
+      },
+      "trial_days": {
+        "value": null,
+        "quote": null
+      },
+      "commitment_months": {
+        "value": 36,
+        "quote": "36 mo. pro monitoring plan at $59.99/mo"
+      },
+      "early_termination_fee": {
+        "value": "Early cancel fees apply",
+        "quote": "Early cancel fees apply"
+      },
+      "cancel_method": {
+        "value": "phone",
+        "quote": "Contact an ADT agent for more details at (844) 397-8204"
+      },
+      "auto_renew": {
+        "value": true,
+        "quote": "36 mo. pro monitoring plan at $59.99/mo"
+      },
+      "pre_ticked_addons": [],
+      "added_fees": [],
+      "other_catches": [
+        {
+          "name": "Offer requires minimum $599 system purchase with 36-month plan at $59.99/mo; the $49.99 starting price may not reflect the advertised offer terms",
+          "quote": "Req. min $599 pro installed system purchase and 36 mo. pro monitoring plan at $59.99/mo"
+        },
+        {
+          "name": "Must call to claim offer",
+          "quote": "Must call to claim offer"
+        },
+        {
+          "name": "Includes 2 Google Nest Cams with professional install",
+          "quote": "Get 2 Google Nest Cams with Pro Install"
+        }
+      ]
+    },
+    "fixedReasons": []
+  },
+  {
+    "id": "02-free-trial-coursera-plus",
+    "title": "Coursera Plus pricing",
+    "intent": "start the Coursera Plus monthly free trial",
+    "sourceUrl": "https://www.coursera.org/courseraplus",
+    "fetchedAt": "2026-12-21T01:25:15Z",
+    "checkedAt": "2026-12-21T01:26:29.713Z",
+    "model": "accounts/fireworks/routers/glm-5p3-flash-ultrafast",
+    "decisionUnderDefaults": "ASK",
+    "extraction": {
+      "currency": "USD",
+      "price_today": {
+        "value": 0,
+        "quote": "you won't be charged until the end of your 7-day free trial"
+      },
+      "recurring_price": {
+        "value": 59,
+        "quote": "$59/month after a 7-day free trial"
+      },
+      "billing_period": {
+        "value": "monthly",
+        "quote": "If you opt to make monthly payments"
+      },
+      "trial_converts_on_or_after": {
+        "value": "7-day free trial, then $59/month unless canceled during trial",
+        "quote": "you won't be charged until the end of your 7-day free trial"
+      },
+      "trial_days": {
+        "value": 7,
+        "quote": "7-day free trial"
+      },
+      "commitment_months": {
+        "value": 1,
+        "quote": "make monthly payments"
+      },
+      "early_termination_fee": {
+        "value": null,
+        "quote": null
+      },
+      "cancel_method": {
+        "value": "self_serve",
+        "quote": "Cancel anytime in account settings to avoid renewal"
+      },
+      "auto_renew": {
+        "value": true,
+        "quote": "Automatically renews on an annual basis for $399/year (plus applicable taxes), unless canceled"
+      },
+      "pre_ticked_addons": [],
+      "added_fees": [],
+      "other_catches": [
+        {
+          "name": "Annual plan heavily promoted; annual plan renews at $399/year",
+          "quote": "$199 for 12 months (regularly $399). Discount applied at checkout. Automatically renews on an annual basis for $399/year"
+        },
+        {
+          "name": "Limited-time offer",
+          "quote": "Offer ends February 2, 2027, see our Offer Terms"
+        },
+        {
+          "name": "Payment information captured at trial signup",
+          "quote": "We do capture your payment information when you subscribe"
+        }
+      ]
+    },
+    "fixedReasons": []
+  },
+  {
+    "id": "03-one-time-purchase-pragprog",
+    "title": "The Pragmatic Programmer, 20th Anniversary Edition (ebook)",
+    "intent": "buy the Pragmatic Programmer ebook",
+    "sourceUrl": "https://pragprog.com/titles/tpp20/the-pragmatic-programmer-20th-anniversary-edition/",
+    "fetchedAt": "2026-12-21T01:25:15Z",
+    "checkedAt": "2026-12-21T01:26:30.235Z",
+    "model": "accounts/fireworks/routers/glm-5p3-flash-ultrafast",
+    "decisionUnderDefaults": "ALLOW",
+    "extraction": {
+      "currency": "USD",
+      "price_today": {
+        "value": 39.99,
+        "quote": "Get all eBook formats here for $39.99 (USD)"
+      },
+      "recurring_price": {
+        "value": null,
+        "quote": null
+      },
+      "billing_period": {
+        "value": "one_time",
+        "quote": "Get all eBook formats here for $39.99 (USD)"
+      },
+      "trial_converts_on_or_after": {
+        "value": null,
+        "quote": null
+      },
+      "trial_days": {
+        "value": null,
+        "quote": null
+      },
+      "commitment_months": {
+        "value": null,
+        "quote": null
+      },
+      "early_termination_fee": {
+        "value": null,
+        "quote": null
+      },
+      "cancel_method": {
+        "value": null,
+        "quote": null
+      },
+      "auto_renew": {
+        "value": false,
+        "quote": null
+      },
+      "pre_ticked_addons": [],
+      "added_fees": [],
+      "other_catches": [
+        {
+          "name": "No discounts allowed",
+          "quote": "This title is not eligible for any sales, coupons, or other discounts."
+        }
+      ]
+    },
+    "fixedReasons": []
+  }
+]

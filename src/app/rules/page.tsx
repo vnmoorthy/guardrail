@@ -5,11 +5,13 @@ export const metadata: Metadata = { title: "Your rules" };
 
 export default function RulesPage() {
   return (
-    <div className="mx-auto max-w-3xl px-4 pb-8 pt-12 sm:px-6">
-      <h1 className="text-3xl font-bold tracking-tight">Your money rules</h1>
-      <p className="mt-2 max-w-xl text-muted">
-        Every check — from this site, the Chrome extension or an AI agent — is judged against these
-        rules. They&apos;re applied by plain code, so the same terms always get the same answer.
+    <div className="mx-auto max-w-6xl px-4 pt-12 sm:px-6">
+      <p className="eyebrow text-brand">Your boundaries</p>
+      <h1 className="mt-2 text-4xl font-bold tracking-tight sm:text-5xl">Your money rules</h1>
+      <p className="mt-3 max-w-2xl text-lg text-muted text-pretty">
+        Decide once what you&apos;re comfortable paying for. Every check — from this site, the Chrome
+        extension or an AI agent — is held to these lines by plain code, so the same terms always get the
+        same answer.
       </p>
       <RulesForm />
     </div>

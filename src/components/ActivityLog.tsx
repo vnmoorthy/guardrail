@@ -2,12 +2,14 @@
 
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { DECISION_LABEL, money, perPeriod, seconds } from "@/lib/format";
+import { DECISION_LABEL, modelName, money, perPeriod, seconds } from "@/lib/format";
 import type { LogEntry } from "@/lib/store";
 import type { BillingPeriod, Decision } from "@/lib/types";
+import styles from "./ActivityLog.module.css";
 import { useToast } from "./Toast";
 
 type Filter = "all" | Decision | "override";
+type SourceFilter = "any" | LogEntry["source"];
 
 const FILTERS: { value: Filter; label: string }[] = [
   { value: "all", label: "All" },
@@ -19,18 +21,20 @@ const FILTERS: { value: Filter; label: string }[] = [
 
 const SOURCE_LABEL: Record<string, string> = {
   web: "Web",
-  extension: "Extension",
+  extension: "Chrome",
   mcp: "AI agent",
   demo: "Demo script",
 };
 
-const BADGE: Record<Decision, string> = {
-  ALLOW: "bg-allow-soft text-allow border-allow-line",
-  ASK: "bg-ask-soft text-ask border-ask-line",
-  BLOCK: "bg-block-soft text-block border-block-line",
+const STAMP: Record<Decision, string> = { ALLOW: "stamp-allow", ASK: "stamp-ask", BLOCK: "stamp-block" };
+const TINT: Record<Decision, string> = {
+  ALLOW: "bg-allow-soft text-allow",
+  ASK: "bg-ask-soft text-ask",
+  BLOCK: "bg-block-soft text-block",
 };
 
 const PERIODS = new Set(["one_time", "weekly", "biweekly", "monthly", "quarterly", "semiannual", "annual", "other"]);
+const periodOf = (e: LogEntry) => (PERIODS.has(e.billing_period ?? "") ? (e.billing_period as BillingPeriod) : null);
 
 function when(iso: string) {
   const d = new Date(iso);
@@ -41,11 +45,56 @@ function when(iso: string) {
 }
 
 function price(e: LogEntry) {
-  if (e.recurring_price !== null) {
-    const p = PERIODS.has(e.billing_period ?? "") ? (e.billing_period as BillingPeriod) : null;
-    return `${money(e.recurring_price, e.currency ?? "USD")}${perPeriod(p)}`;
-  }
+  if (e.recurring_price !== null) return `${money(e.recurring_price, e.currency ?? "USD")}${perPeriod(periodOf(e))}`;
   return e.price_today !== null ? money(e.price_today, e.currency ?? "USD") : "—";
+}
+
+const PAGE = 30;
+
+const merchant = (e: LogEntry) => e.site ?? "Pasted page text";
+const initial = (e: LogEntry) => (e.site ? e.site.replace(/^www\./, "")[0]?.toUpperCase() ?? "?" : "¶");
+
+function Tile({ label, value, hint, tone }: { label: string; value: number; hint: string; tone?: string }) {
+  return (
+    <div className="card px-4 py-3.5">
+      <dt className="text-xs font-medium text-muted">{label}</dt>
+      <dd className={`num mt-1 text-3xl font-bold tracking-tight ${tone ?? ""}`}>{value}</dd>
+      <dd className="mt-0.5 text-xs text-subtle">{hint}</dd>
+    </div>
+  );
+}
+
+function Detail({ e, all }: { e: LogEntry; all: LogEntry[] }) {
+  const original = e.override_of ? all.find((x) => x.id === e.override_of) : null;
+  const rows: [string, React.ReactNode][] = [
+    ["Verdict", e.kind === "override" ? `${DECISION_LABEL[e.decision]}, then approved anyway` : DECISION_LABEL[e.decision]],
+    ["Reason", e.top_reason ?? "No catches found"],
+    ["Asked to", e.intent ?? "—"],
+    ["Page", e.url ? <span className="break-all">{e.url}</span> : e.site ?? "Pasted page text (not stored)"],
+    ["Due today", money(e.price_today, e.currency ?? "USD")],
+    [
+      "Recurring",
+      e.recurring_price === null ? "—" : `${money(e.recurring_price, e.currency ?? "USD")}${perPeriod(periodOf(e))}`,
+    ],
+    ["From", SOURCE_LABEL[e.source] ?? e.source],
+    ["When", new Date(e.timestamp).toLocaleString()],
+  ];
+  if (e.kind === "check") {
+    rows.push(["Checked in", e.latency_ms !== null ? seconds(e.latency_ms) : "—"]);
+    rows.push(["Model", e.model ? modelName(e.model) : "—"]);
+  } else if (original) {
+    rows.push(["Original check", when(original.timestamp)]);
+  }
+  return (
+    <dl className="grid gap-x-6 gap-y-2 border-t border-dashed border-line px-4 pb-4 pt-3 text-sm sm:grid-cols-[8rem_1fr] sm:px-5 sm:pl-[4.25rem]">
+      {rows.map(([k, v]) => (
+        <div key={k} className="contents">
+          <dt className="text-subtle">{k}</dt>
+          <dd className="min-w-0">{v}</dd>
+        </div>
+      ))}
+    </dl>
+  );
 }
 
 export function ActivityLog() {
@@ -53,6 +102,10 @@ export function ActivityLog() {
   const [entries, setEntries] = useState<LogEntry[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [filter, setFilter] = useState<Filter>("all");
+  const [source, setSource] = useState<SourceFilter>("any");
+  const [query, setQuery] = useState("");
+  const [open, setOpen] = useState<Set<string>>(new Set());
+  const [limit, setLimit] = useState(PAGE);
   const [confirmClear, setConfirmClear] = useState(false);
   const [clearing, setClearing] = useState(false);
 
@@ -87,13 +140,33 @@ export function ActivityLog() {
     return c;
   }, [entries]);
 
-  const shown = useMemo(
-    () =>
-      (entries ?? []).filter((e) =>
-        filter === "all" ? true : filter === "override" ? e.kind === "override" : e.kind === "check" && e.decision === filter
-      ),
-    [entries, filter]
-  );
+  const checks = counts.ALLOW + counts.ASK + counts.BLOCK;
+  const sourcesSeen = useMemo(() => [...new Set((entries ?? []).map((e) => e.source))], [entries]);
+
+  const shown = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    return (entries ?? []).filter((e) => {
+      const byDecision =
+        filter === "all" ? true : filter === "override" ? e.kind === "override" : e.kind === "check" && e.decision === filter;
+      if (!byDecision) return false;
+      if (source !== "any" && e.source !== source) return false;
+      if (!q) return true;
+      return [e.site, e.url, e.intent, e.top_reason, SOURCE_LABEL[e.source]]
+        .filter(Boolean)
+        .some((s) => (s as string).toLowerCase().includes(q));
+    });
+  }, [entries, filter, source, query]);
+
+  const narrowed = filter !== "all" || source !== "any" || query.trim() !== "";
+
+  function toggle(id: string) {
+    setOpen((s) => {
+      const n = new Set(s);
+      if (n.has(id)) n.delete(id);
+      else n.add(id);
+      return n;
+    });
+  }
 
   async function clear() {
     setClearing(true);
@@ -124,6 +197,15 @@ export function ActivityLog() {
 
   return (
     <div className="mt-8">
+      {entries && entries.length > 0 ? (
+        <dl className="mb-8 grid grid-cols-2 gap-3 lg:grid-cols-4" aria-label="Summary">
+          <Tile label="Checks" value={checks} hint={checks === 1 ? "page checked" : "pages checked"} />
+          <Tile label="Blocked" value={counts.BLOCK} hint="broke one of your rules" tone="text-block" />
+          <Tile label="Asked you" value={counts.ASK} hint="needed your OK" tone="text-ask" />
+          <Tile label="Approved anyway" value={counts.override} hint="you went ahead" />
+        </dl>
+      ) : null}
+
       <div className="mb-4 flex flex-wrap items-center gap-3">
         <div role="group" aria-label="Filter by decision" className="flex flex-wrap gap-1.5">
           {FILTERS.map((f) => (
@@ -139,7 +221,7 @@ export function ActivityLog() {
               }`}
             >
               {f.label}
-              {entries ? <span className="tabular-nums opacity-70">{counts[f.value]}</span> : null}
+              {entries ? <span className="num opacity-70">{counts[f.value]}</span> : null}
             </button>
           ))}
         </div>
@@ -167,62 +249,152 @@ export function ActivityLog() {
         </div>
       </div>
 
+      {entries && entries.length > 0 ? (
+        <div className="mb-4 grid gap-2 sm:grid-cols-[1fr_12rem]">
+          <input
+            type="search"
+            className="field"
+            placeholder="Search sites, requests and reasons"
+            aria-label="Search activity"
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+          />
+          <select
+            className="field"
+            aria-label="Filter by source"
+            value={source}
+            onChange={(e) => setSource(e.target.value as SourceFilter)}
+          >
+            <option value="any">All sources</option>
+            {(["web", "extension", "mcp", "demo"] as const)
+              .filter((s) => s !== "demo" || sourcesSeen.includes("demo"))
+              .map((s) => (
+                <option key={s} value={s}>
+                  {SOURCE_LABEL[s]}
+                </option>
+              ))}
+          </select>
+        </div>
+      ) : null}
+
       {entries === null ? (
         <div className="card space-y-3 p-5" aria-busy="true" aria-label="Loading activity">
           {[0, 1, 2].map((i) => (
             <div key={i} className="h-10 animate-pulse rounded-lg bg-surface-2" />
           ))}
         </div>
+      ) : entries.length === 0 ? (
+        <div className="card overflow-hidden">
+          <div className="grid items-center gap-8 px-6 py-10 sm:grid-cols-[1fr_15rem] sm:px-10">
+            <div>
+              <p className="eyebrow text-brand">Empty log</p>
+              <p className="mt-2 text-2xl font-bold tracking-tight">No checks yet</p>
+              <p className="mt-2 max-w-md text-muted">
+                Each time a page is checked — here, from the Chrome extension, or by an AI agent before it
+                buys — the verdict lands in this log. Only the verdict is kept, never the page.
+              </p>
+              <div className="mt-5 flex flex-wrap gap-2">
+                <Link href="/" className="btn btn-primary">
+                  Check a page
+                </Link>
+                <Link href="/connect" className="btn btn-secondary">
+                  Connect an agent
+                </Link>
+              </div>
+            </div>
+            <div className={`receipt mx-auto w-full max-w-[15rem] px-4 pt-4 ${styles.ghostReceipt}`} aria-hidden="true">
+              <p className="font-sans text-[13px] font-semibold">Your first check</p>
+              <p className="muted text-[11px]">will appear here</p>
+              <hr className="receipt-rule my-2.5" />
+              <div className="space-y-1.5">
+                <div className="h-2 w-11/12 rounded bg-paper-line" />
+                <div className="h-2 w-8/12 rounded bg-paper-line" />
+                <div className="h-2 w-10/12 rounded bg-paper-line" />
+              </div>
+              <span className="stamp stamp-allow mt-3 text-[11px] opacity-40">Allow</span>
+            </div>
+          </div>
+        </div>
       ) : shown.length === 0 ? (
         <div className="card flex flex-col items-center px-6 py-14 text-center">
-          <p className="font-medium">{entries.length === 0 ? "No checks yet" : "Nothing matches this filter"}</p>
-          <p className="mt-1 max-w-sm text-sm text-muted">
-            {entries.length === 0
-              ? "Checks from this site, the Chrome extension and AI agents will appear here."
-              : "Try another filter to see the rest of your activity."}
-          </p>
-          {entries.length === 0 ? (
-            <Link href="/" className="btn btn-primary mt-5">
-              Check a page
-            </Link>
+          <p className="font-medium">Nothing matches this filter</p>
+          <p className="mt-1 max-w-sm text-sm text-muted">Try another filter or search to see the rest of your activity.</p>
+          {narrowed ? (
+            <button
+              type="button"
+              className="btn btn-secondary mt-4"
+              onClick={() => {
+                setFilter("all");
+                setSource("any");
+                setQuery("");
+              }}
+            >
+              Show everything
+            </button>
           ) : null}
         </div>
       ) : (
         <div className="card overflow-hidden">
-          <ul className="divide-y divide-line">
-            {shown.map((e) => (
-              <li key={e.id} className="grid gap-x-4 gap-y-1 px-4 py-3.5 sm:grid-cols-[7.5rem_1fr_auto] sm:items-center sm:px-5">
-                <div className="flex items-center gap-2 sm:block">
-                  <span
-                    className={`inline-flex rounded-md border px-1.5 py-0.5 text-[11px] font-semibold uppercase tracking-wide ${
-                      e.kind === "override" ? "border-line-strong bg-surface-2 text-fg" : BADGE[e.decision]
-                    }`}
+          <ul className="divide-y divide-line" aria-label="Activity entries">
+            {shown.slice(0, limit).map((e) => {
+              const isOpen = open.has(e.id);
+              const override = e.kind === "override";
+              return (
+                <li key={e.id} className={isOpen ? "bg-surface-2/50" : undefined}>
+                  <button
+                    type="button"
+                    aria-expanded={isOpen}
+                    aria-controls={`entry-${e.id}`}
+                    onClick={() => toggle(e.id)}
+                    className="grid w-full grid-cols-[2.5rem_1fr_auto] items-center gap-x-3 gap-y-1 px-4 py-3.5 text-left transition-colors hover:bg-surface-2/60 sm:grid-cols-[2.5rem_1fr_auto_auto] sm:gap-x-4 sm:px-5"
                   >
-                    {e.kind === "override" ? "Approved" : DECISION_LABEL[e.decision]}
-                  </span>
-                  <span className="text-xs text-subtle sm:mt-1 sm:block">{when(e.timestamp)}</span>
-                </div>
-                <div className="min-w-0">
-                  <p className="truncate text-[15px] font-medium">
-                    {e.site ?? "Pasted page text"}
-                    {e.intent ? <span className="font-normal text-muted"> — {e.intent}</span> : null}
-                  </p>
-                  <p className="truncate text-sm text-muted">
-                    {e.kind === "override"
-                      ? `You went ahead despite ${DECISION_LABEL[e.decision]}${e.top_reason ? `: ${e.top_reason}` : ""}`
-                      : (e.top_reason ?? "No catches found")}
-                  </p>
-                </div>
-                <div className="flex gap-3 text-xs text-subtle sm:flex-col sm:items-end sm:gap-0.5 sm:text-right">
-                  <span className="tabular-nums text-sm text-fg">{price(e)}</span>
-                  <span>
-                    {SOURCE_LABEL[e.source] ?? e.source}
-                    {e.latency_ms !== null ? ` · ${seconds(e.latency_ms)}` : ""}
-                  </span>
-                </div>
-              </li>
-            ))}
+                    <span
+                      aria-hidden="true"
+                      className={`flex h-10 w-10 items-center justify-center rounded-xl text-base font-bold ${
+                        override ? "bg-surface-2 text-fg" : TINT[e.decision]
+                      }`}
+                    >
+                      {initial(e)}
+                    </span>
+                    <span className="min-w-0">
+                      <span className="block truncate text-[15px] font-semibold">
+                        {merchant(e)}
+                        {e.intent ? <span className="font-normal text-muted"> — {e.intent}</span> : null}
+                      </span>
+                      <span className="block truncate text-sm text-muted">
+                        {override
+                          ? `You went ahead despite ${DECISION_LABEL[e.decision]}${e.top_reason ? `: ${e.top_reason}` : ""}`
+                          : (e.top_reason ?? "No catches found")}
+                      </span>
+                      <span className="mt-0.5 flex flex-wrap items-center gap-x-2 text-xs text-subtle">
+                        <span className="rounded border border-line px-1.5 py-px font-medium text-muted">
+                          {SOURCE_LABEL[e.source] ?? e.source}
+                        </span>
+                        <span>{when(e.timestamp)}</span>
+                        <span className="num text-fg sm:hidden">{price(e)}</span>
+                      </span>
+                    </span>
+                    <span className="num hidden text-right text-sm font-medium sm:block">{price(e)}</span>
+                    <span className="flex w-24 justify-end">
+                      <span className={`stamp text-[10px] ${override ? styles.approved : STAMP[e.decision]}`}>
+                        {override ? "Approved" : DECISION_LABEL[e.decision]}
+                      </span>
+                    </span>
+                  </button>
+                  <div id={`entry-${e.id}`} hidden={!isOpen}>
+                    {isOpen ? <Detail e={e} all={entries} /> : null}
+                  </div>
+                </li>
+              );
+            })}
           </ul>
+          {shown.length > limit ? (
+            <div className="border-t border-line px-4 py-3 text-center">
+              <button type="button" className="btn btn-ghost" onClick={() => setLimit((l) => l + PAGE)}>
+                Show {Math.min(PAGE, shown.length - limit)} more of {shown.length - limit}
+              </button>
+            </div>
+          ) : null}
         </div>
       )}
     </div>
