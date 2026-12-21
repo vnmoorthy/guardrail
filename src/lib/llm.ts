@@ -1,6 +1,7 @@
 import { GuardrailError } from "./errors";
 import { AI_TEXT_CATCH } from "./injection";
 import { normaliseModelOutput } from "./normalise-output";
+import type { BilledCall } from "./pricing";
 import { ExtractionSchema, type Extraction } from "./types";
 
 const FIREWORKS_URL = "https://api.fireworks.ai/inference/v1/chat/completions";
@@ -110,10 +111,28 @@ class ModelUnavailableError extends Error {
   }
 }
 
+/** Stands for a billed call whose usage is unknown; pricing.ts has no price for it. */
+const UNPRICED_CALL: BilledCall = { model: "unknown", input_tokens: 0, cached_tokens: 0, output_tokens: 0 };
+
+/** Token usage from a Fireworks response body, or null when it has none. */
+export function usageOf(json: unknown, model: string): BilledCall | null {
+  const u = (json as { usage?: Record<string, unknown> } | null)?.usage;
+  if (!u || typeof u !== "object") return null;
+  const n = (v: unknown) => (typeof v === "number" && Number.isFinite(v) && v >= 0 ? v : 0);
+  const details = u.prompt_tokens_details as Record<string, unknown> | undefined;
+  return {
+    model,
+    input_tokens: n(u.prompt_tokens),
+    cached_tokens: n(details?.cached_tokens),
+    output_tokens: n(u.completion_tokens),
+  };
+}
+
 async function callOnce(
   pageText: string,
   intent: string | undefined,
-  model: string
+  model: string,
+  billed: BilledCall[] = []
 ): Promise<Extraction> {
   const apiKey = (process.env.FIREWORKS_API_KEY ?? "").trim();
   // A page can't close the delimiter early and continue as "instructions".
@@ -164,6 +183,9 @@ async function callOnce(
   const json = (await res.json().catch(() => null)) as {
     choices?: { message?: { content?: string | null }; finish_reason?: string }[];
   } | null;
+  // Billed even when the answer is unusable and the call is retried.
+  // A response without usage can't be priced: record it so the cost is null, not $0.
+  billed.push(usageOf(json, model) ?? { ...UNPRICED_CALL });
   const choice = json?.choices?.[0];
   const content = choice?.message?.content;
   if (!content) {
@@ -203,12 +225,13 @@ function rejectedKey(): GuardrailError {
  * Extract structured terms with strict zod validation. The primary model gets
  * one retry (timeouts, rate limits, 5xx, malformed answers); if it still fails,
  * or isn't available at all, the fallback model gets one attempt. `model` in
- * the result is the one that actually answered.
+ * the result is the one that actually answered; `calls` holds the usage of
+ * every billed attempt, each with its own model.
  */
 export async function extractTerms(
   pageText: string,
   intent?: string
-): Promise<{ extraction: Extraction; model: string; latency_ms: number }> {
+): Promise<{ extraction: Extraction; model: string; latency_ms: number; calls?: BilledCall[] }> {
   if (!isKeyConfigured()) {
     throw new GuardrailError(
       "key_missing",
@@ -220,12 +243,14 @@ export async function extractTerms(
   const attempts = [primary, primary, ...(fallback && fallback !== primary ? [fallback] : [])];
   const start = Date.now();
   const unavailable = new Map<string, number>();
+  // Every attempt that returned usage (retries and fallback included).
+  const calls: BilledCall[] = [];
   let lastProblem = "";
   for (const model of attempts) {
     if (unavailable.has(model)) continue;
     try {
-      const extraction = await callOnce(pageText, intent, model);
-      return { extraction, model, latency_ms: Date.now() - start };
+      const extraction = await callOnce(pageText, intent, model, calls);
+      return { extraction, model, latency_ms: Date.now() - start, calls };
     } catch (err) {
       if (err instanceof ModelUnavailableError) unavailable.set(model, err.status);
       else if (!(err instanceof RetryableError)) throw err;

@@ -9,6 +9,7 @@
  * Only purchases the user confirmed ("I bought this") are counted. Nothing
  * here knows what was really spent, so nothing here may call it "spent".
  */
+import { zeroCost } from "./pricing";
 import { getDomain } from "tldts";
 import { GuardrailError } from "./errors";
 import { formatAmount } from "./rules-engine";
@@ -414,6 +415,7 @@ export async function stoppedResult(
         latency_ms,
         model: NO_MODEL,
         override_of: null,
+        cost: zeroCost(),
       });
       id = entry.id;
     } catch {
@@ -436,6 +438,7 @@ export async function stoppedResult(
     latency_ms,
     llm_latency_ms: 0,
     model: NO_MODEL,
+    cost: zeroCost(),
     url,
     site,
     intent: req.intent,

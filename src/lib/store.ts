@@ -286,6 +286,17 @@ export const LogEntrySchema = z.object({
   purchased_at: z.string().nullable().optional(),
   /** Checks only: when the user chose "Don't buy" (ISO time); absent/null = undecided. */
   declined_at: z.string().nullable().optional(),
+  /** Checks only: model cost from list prices; absent on older entries, null when a price was unknown. */
+  cost: z
+    .object({
+      input_tokens: z.number(),
+      cached_tokens: z.number(),
+      output_tokens: z.number(),
+      usd: z.number(),
+      compare: z.object({ label: z.string(), usd: z.number() }),
+    })
+    .nullable()
+    .optional(),
 });
 export type LogEntry = z.infer<typeof LogEntrySchema>;
 
