@@ -2,32 +2,14 @@
 
 # Guardrail
 
-**Your money rules, enforced on every AI agent.** Guardrail reads a checkout or pricing page, pulls
-out the real terms with quotes from the page as evidence, compares them with your own rules, and
-answers **Allow**, **Ask me** or **Block** — for the web app, your Chrome extension and AI agents
-over MCP.
+[![CI](https://github.com/vnmoorthy/guardrail/actions/workflows/ci.yml/badge.svg)](https://github.com/vnmoorthy/guardrail/actions/workflows/ci.yml)
+
+**Your money rules, enforced on every AI agent.** Before you or your agent pays, Guardrail reads the
+checkout or pricing page, pulls out the real terms with quotes from the page as proof, holds them to
+your own rules and stamps the purchase **Allow**, **Ask me** or **Block**.
 
 > Guidance, not financial or legal advice. Guardrail reads pages with an AI model and can misread
 > them — always check the merchant's own terms before you pay.
-
-## What it does
-
-People are starting to let AI agents shop, subscribe and book for them, and they still buy plenty
-themselves. Checkout pages hide the catch: free trials that turn into charges, "annual plan, billed
-monthly" lock-ins, early-termination fees, pre-selected add-ons, fees added at the last step. Nobody
-checks those terms against the person's own rules before money moves.
-
-Before a purchase, an AI agent (over MCP), the Chrome extension or the web app asks Guardrail. It
-reads the checkout or pricing page, extracts the terms, checks every quote against the page, runs
-your rules deterministically, and shows the verdict with reasons, costs and the merchant's own words
-as evidence.
-
-![Guardrail blocking an ADT monitoring plan, with costs, reasons and quoted evidence](docs/screenshots/home-block-verdict.png)
-
-More captures: [ALLOW verdict](docs/screenshots/home-allow-verdict.png) ·
-[ASK ME verdict](docs/screenshots/home-ask-verdict.png) · [verdict cards](docs/screenshots/card-block.png) ·
-[rules page](docs/screenshots/rules-page.png) · [activity log](docs/screenshots/activity-page.png) ·
-[connect page](docs/screenshots/connect-page.png)
 
 ## Quick start
 
@@ -40,21 +22,39 @@ npm run setup                   # installs, asks for your key (hidden), builds
 npm start                       # http://localhost:3000
 ```
 
-Open <http://localhost:3000>, pick an example (ADT monitoring plans → **Block**, Coursera Plus →
-**Ask me**, The Pragmatic Programmer ebook → **Allow**) or paste any pricing/checkout page, and press
-**Check**. Something off? `npm run doctor` checks everything and says how to fix it.
+Open <http://localhost:3000>, pick an example (Coursera Plus → **Ask me**, ADT monitoring plans →
+**Block**, The Pragmatic Programmer ebook → **Allow**) or paste any pricing/checkout page, and press
+**Check before I pay**. Something off? `npm run doctor` checks everything and says how to fix it.
 
 Docker, manual install, connecting Claude Code / Claude Desktop / the extension, updating and
-uninstalling: see **[INSTALL.md](INSTALL.md)**. Guardrail is a single-user local app with no login:
-don't expose it to the internet.
+uninstalling: see **[INSTALL.md](INSTALL.md)**. Without a key the app still runs: the rules, activity
+and connect pages work, and the checker explains how to add the key.
 
-Without a key the app still runs: the rules, activity and connect pages work, and the checker
-explains how to add the key.
+Guardrail is a single-user local app with no login: don't expose it to the internet. The server
+listens on `127.0.0.1` only and answers only requests addressed to `localhost`, `127.0.0.1` or
+`[::1]`, so other devices on the same network (and DNS-rebinding pages) can't read your activity log
+or change your rules. To reach it under another name, list it in `GUARDRAIL_ALLOWED_HOSTS`
+(comma-separated) in `.env.local`.
 
-The server listens on `127.0.0.1` only and answers only requests addressed to `localhost`,
-`127.0.0.1` or `[::1]`, so other devices on the same network (and DNS-rebinding pages) can't read
-your activity log or change your rules. To reach it under another name, list it in
-`GUARDRAIL_ALLOWED_HOSTS` (comma-separated) in `.env.local`.
+## What it catches
+
+People are starting to let AI agents shop, subscribe and book for them, and they still buy plenty
+themselves. Checkout pages hide the catch: free trials that turn into charges, "annual plan, billed
+monthly" lock-ins, early-termination fees, pre-selected add-ons, fees added at the last step.
+
+A real example, [coursera.org/courseraplus](https://www.coursera.org/courseraplus): the page leads
+with a 7-day free trial. Guardrail answers **Ask me** — the trial turns into **$59 a month, $708 in
+the first year**, and the same page offers an annual plan at **$199** for the first year, which the
+plans table marks as cheapest over a year. Every line comes with the merchant's own words, checked
+against the page, and a calendar reminder for the day before the trial ends.
+
+![Guardrail's Ask me verdict for Coursera Plus: $59/month, $708 in the first year, with quotes, exit terms and a plans table showing the $199 annual plan](docs/screenshots/card-ask.png)
+
+More captures: [ADT Block](docs/screenshots/card-block.png) (36-month lock-in and early-cancel
+fees) · [PragProg Allow](docs/screenshots/card-allow.png) · [dark mode](docs/screenshots/card-block-dark.png) ·
+[home](docs/screenshots/home-hero-light.png) · [rules](docs/screenshots/rules-page.png) ·
+[activity](docs/screenshots/activity-page.png) · [connect](docs/screenshots/connect-page.png) ·
+[mobile](docs/screenshots/mobile-ask-verdict.png)
 
 ## Three surfaces, one pipeline
 
@@ -65,10 +65,14 @@ you ask.
 
 - **`/`** — the checker: paste a URL or page text, add an optional "what are you buying?" intent,
   and get a verdict card with costs (due today, recurring, estimated first-year total), reasons
-  sorted Block → Ask → Note with quoted evidence, an "Approve anyway" override, and a trial
-  reminder (`.ics` calendar file).
-- **`/rules`** — edit your rules or reset them to the defaults.
-- **`/activity`** — the local activity log: verdicts only (never page content), with overrides.
+  sorted Block → Ask → Note with quoted evidence, "How do I get out?" (refund, cancelling, cost to
+  leave early), a plans side-by-side table, "Approve anyway" / "Don't buy" / "I bought this", and
+  a trial reminder (`.ics` calendar file). If a page can't be read from its link, it offers a paste
+  box.
+- **`/rules`** — your rules in plain words, Strict / Balanced / Relaxed presets, the rules form, and
+  spending controls: pause agent buying, blocked and trusted stores, a monthly total.
+- **`/activity`** — the local activity log: verdicts only (never page content), with overrides,
+  search and "block this store".
 - **`/connect`** — the MCP setup command and config filled in with your absolute paths.
 
 ### 2. MCP server (Claude Code, Claude Desktop, any MCP client)
@@ -136,16 +140,18 @@ script only looks for a price and purchase words on matching pages to decide whe
 button; it sends nothing anywhere until you click the button or the toolbar icon. Full details:
 [`extension/README.md`](extension/README.md).
 
-### Enforce (experimental)
+### The experimental Claude Code hook
 
-**Enforce (experimental)** is an optional Claude Code PreToolUse hook that can stop a purchase
-action before it runs. It is experimental and works with Claude Code only. It recognises purchases
-by the wording of the action (for example "Buy now", "Place order" or "Subscribe"), so actions
-worded differently are not caught. It was tried with a live Claude Code session against a fake
-shop on Dec 20, 2026: an unchecked purchase click was stopped. Install steps and limits are in
-[`hooks/README.md`](hooks/README.md).
+An optional Claude Code PreToolUse hook (`hooks/guardrail-gate.mjs`) can stop a purchase action
+before it runs. Hooks run outside the model, so an agent can't talk its way past it the way it can
+ignore an MCP tool's advice. It lets a purchase click through only when the activity log has a fresh
+(under 15 minutes) agent check that is Allow or that you approved. It is experimental and works with
+Claude Code only. It recognises purchases by the wording of the action (for example "Buy now",
+"Place order" or "Subscribe"), so actions worded differently are not caught. It was tried with a live
+Claude Code session against a fake shop on Dec 20, 2026: an unchecked purchase click was stopped.
+Install with `npm run install:hook`; steps and limits are in [`hooks/README.md`](hooks/README.md).
 
-## Architecture
+## How a decision is made
 
 ![Guardrail architecture: web app, MCP server and Chrome extension share one check pipeline](docs/architecture.svg)
 
@@ -167,8 +173,6 @@ flowchart LR
   Rules <--> Store["rules.json (defaults, read-only)<br/>data/rules.json (yours, gitignored)"]
   Check -.->|page text only| FW["Fireworks API<br/>GLM 5.3 Flash Ultra-fast"]
 ```
-
-### How a decision is made
 
 1. **Input.** The page is fetched (URL checks only; SSRF-guarded) or the text the extension / user
    sent is used. If both are sent, the text wins.
@@ -217,20 +221,20 @@ required", an up-front term, a top-up) count only when their quote is found on t
 `update_rule`) are saved to `data/rules.json`, which is gitignored; "Reset to defaults" copies
 `rules.json` back.
 
-## Models
+## Accuracy, honestly
 
-- Term extraction: `accounts/fireworks/routers/glm-5p3-flash-ultrafast` on Fireworks
-  (OpenAI-compatible chat completions, JSON mode, temperature 0, `reasoning_effort: "low"`,
-  25 s timeout, one retry). Override with `FIREWORKS_MODEL` in `.env.local`.
-- Fallback: if that model is unavailable (403/404) or still fails after its retry (429, 5xx, timeout,
-  unusable answer), the check is tried once with `accounts/fireworks/models/glm-5p3-flash`. Override
-  with `FIREWORKS_FALLBACK_MODEL`; set it empty to turn the fallback off. Each verdict names the model
-  that answered.
-- Decisions: no model — `src/lib/rules-engine.ts`.
-- The extraction model was chosen with `nexus model list`, picking the ultra-fast GLM 5.3 Flash
-  router. GLM 5.3 is a thinking model whose reasoning tokens count against `max_tokens` and could
-  leave the answer empty on long pages; sending `reasoning_effort: "low"` fixed that and cut
-  latency, and is now the default.
+- **First informal test, 24 live pages.** About 10 couldn't be read from a link (the site refused
+  automated requests or drew its prices with JavaScript), and several of the rest got wrong totals.
+  The wrong totals were fixed, with regression tests, and pages that can't be read now get a paste
+  box instead of a guess.
+- **QA pass, 20 public pricing pages** ([`.ralph/QA_REPORT.md`](.ralph/QA_REPORT.md)): **9 right,
+  5 wrong, 6 couldn't read** — 9 of the 14 readable pages (64%) right. The wrong ones were multi-plan
+  pages (Linear, Vercel, Cloudflare read as usage-based; Mailchimp's 12-month discount read as a
+  lock-in; GitHub's Enterprise trial applied to Team). These are the recorded numbers from that pass;
+  it has not been re-run since.
+- The three saved examples (ADT, Coursera Plus, PragProg) match their expected verdict on every
+  benchmark run below, but a saved example is easier than an arbitrary live page. Read the quotes,
+  not only the stamp.
 
 ## Benchmark
 
@@ -275,6 +279,21 @@ quote marked unverified; the error has not reproduced since.
 Raw data: [`docs/benchmark.json`](docs/benchmark.json) · full write-up:
 [`docs/BENCHMARK.md`](docs/BENCHMARK.md). Live runs vary: `npm run demo` on 2026-12-20 took
 461–827 ms per example.
+
+## Models
+
+- Term extraction: `accounts/fireworks/routers/glm-5p3-flash-ultrafast` on Fireworks
+  (OpenAI-compatible chat completions, JSON mode, temperature 0, `reasoning_effort: "low"`,
+  25 s timeout, one retry). Override with `FIREWORKS_MODEL` in `.env.local`.
+- Fallback: if that model is unavailable (403/404) or still fails after its retry (429, 5xx, timeout,
+  unusable answer), the check is tried once with `accounts/fireworks/models/glm-5p3-flash`. Override
+  with `FIREWORKS_FALLBACK_MODEL`; set it empty to turn the fallback off. Each verdict names the model
+  that answered.
+- Decisions: no model — `src/lib/rules-engine.ts`.
+- The extraction model was chosen with `nexus model list`, picking the ultra-fast GLM 5.3 Flash
+  router. GLM 5.3 is a thinking model whose reasoning tokens count against `max_tokens` and could
+  leave the answer empty on long pages; sending `reasoning_effort: "low"` fixed that and cut
+  latency, and is now the default.
 
 ## API
 
@@ -326,6 +345,47 @@ whatever `source` it claims, unless it sends the owner token.
   stripped of query strings and fragments.
 - Text on a page aimed at AI tools forces "Ask me".
 
+## Tests and checks
+
+| Command | What it does | Status on 2026-12-20 |
+| --- | --- | --- |
+| `npm test` | Unit tests: rules engine, evidence checks, SSRF guard, store, schemas, hook, controls, API guards, ICS, LLM client | 411 tests in 24 files pass |
+| `npm run typecheck` | TypeScript check | passes |
+| `npm run build` | Production build (don't run while `npm run dev` is running; they share `.next`) | passes in CI |
+| `npm run doctor` | Checks Node, dependencies, build, key, port, MCP server and `data/`, with a fix for each failure | runs |
+| `npm run package:extension` | Zips `extension/` (without `tools/` and `store/`) to `dist/guardrail-extension-<version>.zip` | runs in CI |
+| `npm run demo` | Runs the three saved examples through the full pipeline and prints a verdict table | 3/3 expected |
+| `npm run mcp:smoke` | Starts the MCP server over stdio and calls its tools (live model calls) | passes |
+
+- **Browser e2e:** Playwright specs in `tests/e2e/` (home, example chips, verdict actions, rules,
+  spending controls, activity, pages, 390px mobile). They call the live model, so they are not in
+  `npm test` or CI, and `@playwright/test` is not a dev dependency yet. Run them from an isolated
+  copy of the repo so they never touch your real `data/`. Last run (Dec 20, 2026, isolated copy): 27 of 28 passed and 1 skipped (an Activity test that skips when the log is empty), 0 failed.
+- **Extension e2e:** `extension/tools/e2e.mjs` drives a headless Chromium against a throwaway dev
+  server (needs `playwright-core` and live checks; see [`extension/README.md`](extension/README.md)).
+
+CI ([`.github/workflows/ci.yml`](.github/workflows/ci.yml)) runs on every push and pull request with
+no secrets and no model calls: typecheck, unit tests, the build and the extension package on Node 22,
+and a second job that builds the Docker image, starts it without a key on `127.0.0.1:3000` and checks
+that `/api/health` answers.
+
+Useful scripts: `npm start` (production build on `127.0.0.1:3000`, `PORT` to change), `npm run dev`
+(live reload), `npm run mcp` (MCP server over stdio). See [CONTRIBUTING.md](CONTRIBUTING.md).
+
+## Demo examples
+
+`examples/` holds short verbatim excerpts of the pricing and terms text of three public pages, each
+with its source URL and fetch time, quoted for demonstration with attribution to the source sites.
+They make the demo independent of live sites:
+
+| Example | Expected under default rules |
+| --- | --- |
+| ADT monitoring plans (multi-month contract, early-cancel fees) | Block |
+| Coursera Plus (7-day free trial, then monthly) | Ask me |
+| The Pragmatic Programmer ebook (one-time, $39.99) | Allow |
+
+See [`DEMO.md`](DEMO.md) for a 10-minute live demo script.
+
 ## Project structure
 
 ```
@@ -351,47 +411,6 @@ docs/             hero, architecture, screenshots, benchmark, privacy policy, st
 rules.json        default rules (read-only); data/ holds your rules and activity log (gitignored)
 ```
 
-## Tests and checks
-
-| Command | What it does | Status on 2026-12-20 |
-| --- | --- | --- |
-| `npm test` | Unit tests: rules engine, evidence checks, SSRF guard, store, schemas, ICS, LLM client | 237 tests in 13 files pass (fresh clone) |
-| `npm run typecheck` | TypeScript check | passes |
-| `npm run build` | Production build (don't run while `npm run dev` is running; they share `.next`) | passes (fresh clone) |
-| `npm run doctor` | Checks Node, dependencies, build, key, port, MCP server and `data/`, with a fix for each failure | runs |
-| `npm run package:extension` | Zips `extension/` (without `tools/` and `store/`) to `dist/guardrail-extension-<version>.zip` | 17 files, unzip -t clean |
-| `npm run demo` | Runs the three saved examples through the full pipeline and prints a verdict table | 3/3 expected |
-| `npm run mcp:smoke` | Starts the MCP server over stdio and calls its tools (live model calls) | passes |
-
-- **Browser e2e:** Playwright specs live in `tests/e2e/` (home, example chips, verdict actions,
-  rules, activity, pages, 390px mobile). They are not wired into `npm test` or CI because the
-  specs call the live model; run them with `npx playwright test` (`npx playwright install chromium`
-  once). The last recorded run passed 16 of
-  18 tests, with two known mobile-layout bugs marked `fixme`. Run from an isolated copy of the repo
-  so tests never touch your real `data/`.
-- **Extension e2e:** `extension/tools/e2e.mjs` drives a headless Chromium against a throwaway dev
-  server (needs `playwright-core` and live checks; see [`extension/README.md`](extension/README.md)).
-
-CI ([`.github/workflows/ci.yml`](.github/workflows/ci.yml)) runs typecheck, unit tests, the build and
-the extension package on Node 22 for every push and pull request, with no secrets and no model calls.
-
-Useful scripts: `npm start` (production build on `127.0.0.1:3000`, `PORT` to change), `npm run dev`
-(live reload), `npm run mcp` (MCP server over stdio). See [CONTRIBUTING.md](CONTRIBUTING.md).
-
-## Demo examples
-
-`examples/` holds short verbatim excerpts of the pricing and terms text of three public pages, each
-with its source URL and fetch time, quoted for demonstration with attribution to the source sites.
-They make the demo independent of live sites:
-
-| Example | Expected under default rules |
-| --- | --- |
-| ADT monitoring plans (multi-month contract, early-cancel fees) | Block |
-| Coursera Plus (7-day free trial, then monthly) | Ask me |
-| The Pragmatic Programmer ebook (one-time, $39.99) | Allow |
-
-See [`DEMO.md`](DEMO.md) for a 10-minute live demo script.
-
 ## Limitations
 
 - Guidance, not financial or legal advice.
@@ -400,7 +419,8 @@ See [`DEMO.md`](DEMO.md) for a 10-minute live demo script.
   interpreted wrongly.
 - URL checks see only what a public page shows without JavaScript or a login; for those pages paste
   the text or use the extension. URL checks refuse local and private-network addresses. Some
-  merchant pages (for example Adobe and Netflix in testing) yield no extractable price.
+  sites refuse automated requests (ADT, Adobe and Canva in testing) and some draw their prices with
+  JavaScript (Netflix, NYT and 1Password); use the paste box or the extension there.
 - The first-year total is an estimate at the listed recurring price. Intro prices and stated
   renewal prices are counted; taxes and usage charges aren't, and a percentage fee is estimated
   from the listed price.
@@ -417,18 +437,21 @@ See [`DEMO.md`](DEMO.md) for a 10-minute live demo script.
   follow instructions, not against malware.
 - A model 502 under load surfaces as a failed check; there is no app-side retry for 502 beyond the
   client's one retry on the primary and one try on the fallback.
+- Multi-plan pricing pages are the weakest case: the model can latch onto a feature note or a
+  billing-frequency word instead of the headline plan price (see [Accuracy](#accuracy-honestly)).
 - Single user, local only: no accounts, payments, bank linking or auto-purchasing.
 
 ## Roadmap
 
 Not built yet — candidate next steps:
 
-- Wire Playwright into the repo (`@playwright/test` dev dependency, isolated data dir) and fix the
-  two known 390px mobile-layout bugs.
+- Better multi-plan reading: pick the headline plan price on pages like Linear, Vercel and
+  Cloudflare, and keep a trial attached to the plan it belongs to.
+- Add `@playwright/test` as a dev dependency so the browser tests run from a plain clone.
 - Retry on 502/network flakes with backoff and report partial results more clearly.
-- Close the DNS-rebinding window by pinning the resolved address for the fetch.
-- Support more currencies and taxes/fees in the first-year estimate.
-- Package the extension for the Chrome Web Store.
+- Support more currencies, and taxes in the first-year estimate.
+- Publish the extension on the Chrome Web Store (the listing is drafted).
+- Take the hook beyond Claude Code and beyond wording-based detection.
 
 ## How it was built (AI disclosure)
 
@@ -445,6 +468,13 @@ diagram and hero image, and the final polish.
 **Not through Nexus:** three Claude Opus 5.5 build passes (API hardening, tests, the redesigned web
 UI, review fixes) and two Claude Fable 5.2 review passes ran on Anthropic's API directly. Planning
 and orchestration used the Claude desktop app.
+
+**Later work through Fireworks Nexus:** the current redesign, the accuracy work, spending controls, the
+installer, the Claude Code hook and the fixes that followed were built with Claude Code through
+Fireworks Nexus (Claude Opus 5.5 and Nexus Auto).
+
+**In the Claude desktop app, directly on Anthropic:** competitor research, simulated-shopper tests
+(AI-driven test personas, not real users) and code and security reviews.
 
 **At runtime**, the app calls Fireworks-hosted **GLM 5.3 Flash Ultra-fast**, falling back to
 **GLM 5.3 Flash** (see [Models](#models)).
