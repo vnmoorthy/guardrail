@@ -171,9 +171,9 @@ flowchart LR
 
 | Rule | Default | Effect |
 | --- | --- | --- |
-| `monthly_budget_usd` — spending limit per purchase | 100 | Block if the one-time price, or a subscription's monthly cost, is higher |
+| `monthly_budget_usd` — spending limit per purchase | 100 | Block if the one-time price, a subscription's monthly cost, or a prepaid term's charge today (e.g. a year up front) is higher |
 | `allow_subscriptions` | `ask` | `allow` / `ask` / `block` any recurring charge |
-| `max_commitment_months` | 1 | Block longer lock-ins (e.g. "annual, billed monthly") |
+| `max_commitment_months` | 1 | Block longer lock-ins: a contract with payments still to make (e.g. "annual, billed monthly") or a cost to leave early. A term paid in full up front is not a lock-in |
 | `block_if_early_termination_fee` | true | Block any fee for cancelling early |
 | `max_added_fees_percent` | 10 | Block if mandatory extra fees add more than this share of the price |
 | `require_trial_reminder` | true | Ask before free trials that convert, and offer a calendar reminder |

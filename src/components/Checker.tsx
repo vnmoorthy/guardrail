@@ -53,6 +53,8 @@ export function Checker({
   const [error, setError] = useState<CheckError | null>(null);
   const [health, setHealth] = useState<Health>(null);
   const [activeExample, setActiveExample] = useState<string | null>(null);
+  /** Set when Guardrail couldn't read a URL (HTTP 424 or no price): the page whose text to paste. */
+  const [cantRead, setCantRead] = useState<string | null>(null);
   const elapsed = useElapsed(loading);
   const urlRef = useRef<HTMLInputElement>(null);
   const textRef = useRef<HTMLTextAreaElement>(null);
@@ -79,14 +81,18 @@ export function Checker({
           body: JSON.stringify({ ...body, source: "web" }),
         });
         const json = await res.json().catch(() => null);
+        const fromUrl = Boolean(body.url && !body.pageText);
         if (!res.ok || !json) {
           setError({
             message: json?.error ?? `Guardrail answered HTTP ${res.status}. Try again.`,
             code: json?.code ?? "internal",
           });
+          if (fromUrl && (res.status === 424 || json?.code === "fetch_failed")) openPasteBox(body.url!);
           return;
         }
-        setResult(json as CheckResult);
+        const checked = json as CheckResult;
+        setResult(checked);
+        if (fromUrl && needsPastedText(checked)) openPasteBox(body.url!);
       } catch {
         setError({
           message: "Couldn't reach the Guardrail server. Make sure `npm run dev` is still running.",
@@ -101,6 +107,20 @@ export function Checker({
     },
     []
   );
+
+  /**
+   * Guardrail couldn't read this page: open the paste box in place, keeping
+   * the URL (sent with the pasted text) and the intent. Guardrail never tries
+   * to get around a site's bot protection; the person pastes what they see.
+   */
+  function openPasteBox(pageUrl: string) {
+    setMode("text");
+    setText("");
+    setActiveExample(null);
+    setSourceUrl(pageUrl);
+    setCantRead(pageUrl);
+    requestAnimationFrame(() => textRef.current?.focus({ preventScroll: true }));
+  }
 
   function submit(e?: React.FormEvent) {
     e?.preventDefault();
@@ -127,6 +147,7 @@ export function Checker({
   }
 
   function tryExample(ex: ExampleChip) {
+    setCantRead(null);
     setMode("text");
     setText(ex.text);
     setIntent(ex.intent);
@@ -137,6 +158,7 @@ export function Checker({
   }
 
   function reset() {
+    setCantRead(null);
     setResult(null);
     setError(null);
     setActiveExample(null);
@@ -151,6 +173,7 @@ export function Checker({
   }
 
   function switchMode(m: Mode) {
+    if (m === "url") setCantRead(null);
     setMode(m);
     setError(null);
     requestAnimationFrame(() => (m === "url" ? urlRef.current : textRef.current)?.focus());
@@ -222,6 +245,7 @@ export function Checker({
               </div>
             ) : (
               <div role="tabpanel" id="panel-text" aria-labelledby="tab-text">
+                {cantRead ? <CantReadNote url={cantRead} /> : null}
                 <label htmlFor="check-text" className="label">
                   Page text
                 </label>
@@ -234,13 +258,16 @@ export function Checker({
                   maxLength={MAX_TEXT}
                   onChange={(e) => {
                     setText(e.target.value);
-                    setActiveExample(null);
-                    setSourceUrl(undefined);
+                    // Keep the URL of a page Guardrail couldn't read; an edited example is no longer that page.
+                    if (!cantRead) {
+                      setActiveExample(null);
+                      setSourceUrl(undefined);
+                    }
                   }}
                   onKeyDown={(e) => {
                     if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) submit();
                   }}
-                  aria-describedby="text-help"
+                  aria-describedby={cantRead ? "cant-read-help text-help" : "text-help"}
                 />
                 <p id="text-help" className="mt-1.5 flex justify-between gap-3 text-xs text-subtle">
                   <span>
@@ -349,6 +376,32 @@ export function Checker({
         {result ? <VerdictCard result={result} onReset={reset} /> : null}
       </div>
     </>
+  );
+}
+
+/** True when a URL check found no price, so the person should paste the text they can see. */
+export function needsPastedText(r: Pick<CheckResult, "reasons">): boolean {
+  return r.reasons.some((x) => x.rule === "price_found");
+}
+
+function CantReadNote({ url }: { url: string }) {
+  let host = url;
+  try {
+    host = new URL(url).hostname.replace(/^www\./, "");
+  } catch {
+    /* keep the raw URL */
+  }
+  return (
+    <div id="cant-read-help" role="status" className="mb-3 rounded-lg border border-ask-line bg-ask-soft px-3 py-2.5 text-sm">
+      <p className="font-semibold text-ask">Can&apos;t read this page?</p>
+      <p className="mt-0.5 text-fg/85">
+        Copy the pricing text from <span className="break-all font-medium">{host}</span> and paste it below. Your
+        intent and the page address are kept.
+      </p>
+      <p className="mt-1 text-xs text-muted">
+        Or open the page in Chrome and click the Guardrail extension: it reads the page as you see it.
+      </p>
+    </div>
   );
 }
 

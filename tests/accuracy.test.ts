@@ -5,13 +5,13 @@ import { normaliseModelOutput } from "../src/lib/normalise-output";
 import {
   computeCosts,
   evaluate,
-  EXIT_NOT_STATED,
   exitTerms,
   lockInMonths,
   NO_PRICE_MESSAGE,
   planRows,
 } from "../src/lib/rules-engine";
 import { ExtractionSchema } from "../src/lib/types";
+import { EXIT_NOT_STATED, exitLines, exitText, firstYearLabel, summarise } from "../src/lib/format";
 import { ev, extraction, rules } from "./fixtures";
 
 const rulesOf = (ex: ReturnType<typeof extraction>, over = {}) =>
@@ -280,5 +280,35 @@ describe("Plans side by side", () => {
     expect(parsed.plans).toBeUndefined();
     expect(planRows(parsed)).toEqual([]);
     expect(exitTerms(parsed)).toEqual({ refund: null, cancel: null, early_exit: null });
+  });
+});
+
+describe("exit terms and minimum totals in text output", () => {
+  it("prints each way out, or that the page doesn't say", () => {
+    const text = exitText({ exit: { refund: { text: "14-day money-back guarantee.", quote: "14-day money-back guarantee" }, cancel: null, early_exit: null } });
+    expect(text).toBe(
+      [
+        "How do I get out?",
+        '- Refund: 14-day money-back guarantee. On the page: "14-day money-back guarantee"',
+        "- How to cancel: Not stated on this page. Ask the seller.",
+        "- Cost to leave early: Not stated on this page. Ask the seller.",
+      ].join("\n")
+    );
+    expect(exitLines({}).every((l) => l.text === EXIT_NOT_STATED)).toBe(true);
+  });
+  it("labels a total with an unpriced required cost as a minimum", () => {
+    const c = computeCosts(
+      extraction({ price_today: ev(10), billing_period: ev("one_time" as const), added_fees: [{ name: "Device", amount: null, percent: null, quote: "plus a device" }] })
+    );
+    expect(firstYearLabel(c)).toBe("at least $10.00");
+  });
+  it("the copied summary includes the exit terms", () => {
+    const ex = extraction({ price_today: ev(5), billing_period: ev("one_time" as const) });
+    const s = summarise({
+      id: "x", decision: "ALLOW", reasons: [], extraction: ex, costs: computeCosts(ex), latency_ms: 1, llm_latency_ms: 1,
+      model: "m", text_trimmed: false, exit: exitTerms(ex),
+    });
+    expect(s).toContain("How do I get out?");
+    expect(s).toContain("- Refund: Not stated on this page. Ask the seller.");
   });
 });

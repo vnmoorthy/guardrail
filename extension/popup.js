@@ -423,7 +423,14 @@ function renderVerdict(r, { pageTitle = "", checkedAt = null } = {}) {
           { class: "costs", style: "margin:0" },
           costCell("Due today", money(costs.due_today, cur)),
           costCell("Then", recurring, recurring ? period.short : ""),
-          costCell("First year", money(costs.first_year_total, cur), "est.", "Estimated from the prices on the page; intro prices and taxes may change it.")
+          costCell(
+            "First year",
+            costs.upfront_charge_unknown ? null : money(costs.first_year_total, cur),
+            costs.first_year_is_minimum ? "at least" : "est.",
+            costs.upfront_charge_unknown
+              ? "The page shows a monthly figure for a term billed up front, but not the amount charged."
+              : "Estimated from the prices on the page; intro prices and taxes may change it."
+          )
         )
       : null,
     reasons.length
@@ -442,6 +449,7 @@ function renderVerdict(r, { pageTitle = "", checkedAt = null } = {}) {
           )
         )
       : h("p", { class: "empty-reasons" }, "No catches found against your rules."),
+    exitSection(r),
     h("div", { class: "verdict-actions" }, actions),
     h(
       "div",
@@ -456,6 +464,42 @@ function renderVerdict(r, { pageTitle = "", checkedAt = null } = {}) {
     )
   );
   ui.out.replaceChildren(card, h("p", { class: "disclaimer" }, "Guidance, not financial or legal advice. Guardrail can misread pages."));
+}
+
+const EXIT_NOT_STATED = "Not stated on this page. Ask the seller.";
+const EXIT_LABELS = [
+  ["refund", "Refund"],
+  ["cancel", "How to cancel"],
+  ["early_exit", "Cost to leave early"],
+];
+
+/** "How do I get out?" lines from the server's exit field (plain text, page quotes verified server-side). */
+function exitLines(r) {
+  const exit = r.exit || {};
+  return EXIT_LABELS.map(([key, label]) => {
+    const t = exit[key];
+    return t && t.text && t.quote ? { label, text: t.text, quote: t.quote } : { label, text: EXIT_NOT_STATED, quote: null };
+  });
+}
+
+function exitSection(r) {
+  return h(
+    "section",
+    { class: "exit", "aria-label": "How do I get out?" },
+    h("h3", { class: "exit-title" }, "How do I get out?"),
+    h(
+      "dl",
+      null,
+      exitLines(r).map((l) =>
+        h(
+          "div",
+          { class: "exit-row" },
+          h("dt", null, l.label),
+          h("dd", { class: l.quote ? "" : "none" }, l.text, l.quote ? h("blockquote", { class: "quote" }, `“${l.quote}”`) : null)
+        )
+      )
+    )
+  );
 }
 
 function timeAgo(t) {
@@ -485,6 +529,8 @@ function summaryText(r) {
       lines.push(`- [${(SEVERITY_LABEL[reason.severity] || reason.severity).toUpperCase()}] ${reason.message}${reason.evidence ? ` — “${reason.evidence}”` : ""}`);
     }
   }
+  lines.push("", "How do I get out?");
+  for (const l of exitLines(r)) lines.push(`- ${l.label}: ${l.text}${l.quote ? ` — “${l.quote}”` : ""}`);
   if (r.url) lines.push("", r.url);
   lines.push("", `Checked by Guardrail (${shortModel(r.model)}, ${seconds(r.latency_ms)}). Guidance, not financial or legal advice.`);
   return lines.join("\n");

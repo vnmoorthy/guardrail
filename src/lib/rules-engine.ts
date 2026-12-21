@@ -475,9 +475,6 @@ export function isStricterOrEqual<K extends keyof Rules>(name: K, before: Rules[
   }
 }
 
-/** Shown wherever the page says nothing about a way out. */
-export const EXIT_NOT_STATED = "Not stated on this page. Ask the seller.";
-
 const CANCEL_TEXT: Record<string, string> = {
   self_serve: "Cancel online, in your account or settings.",
   email: "Cancel by email.",

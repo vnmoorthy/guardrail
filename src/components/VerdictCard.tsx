@@ -5,6 +5,8 @@ import { icsFilename, reminderLeadDays, trialReminderIcs } from "@/lib/ics";
 import {
   DECISION_HEADLINE,
   DECISION_LABEL,
+  exitLines,
+  firstYearLabel,
   RULE_LABEL,
   SEVERITY_LABEL,
   modelName,
@@ -99,6 +101,81 @@ function Stat({ label, value, sub, detail }: { label: string; value: string; sub
   );
 }
 
+/** "How do I get out?": refund, cancellation and early-exit cost, each with the page's own words. */
+function ExitTerms({ result }: { result: CheckResult }) {
+  const lines = exitLines(result);
+  return (
+    <section aria-labelledby="exit-title" className="rounded-2xl border border-line bg-surface p-4 sm:p-5">
+      <h3 id="exit-title" className="text-base font-semibold">
+        How do I get out?
+      </h3>
+      <dl className="mt-3 divide-y divide-line">
+        {lines.map((l) => (
+          <div key={l.label} className="grid gap-1 py-3 first:pt-0 last:pb-0 sm:grid-cols-[10rem_minmax(0,1fr)] sm:gap-4">
+            <dt className="text-sm font-medium text-muted">{l.label}</dt>
+            <dd className="min-w-0 space-y-1.5">
+              <p className={`text-[15px] leading-snug ${l.quote ? "" : "text-muted"}`}>{l.text}</p>
+              {l.quote ? (
+                <blockquote className="rounded-lg bg-paper px-3 py-2 font-mono text-[13px] leading-relaxed break-words text-paper-fg ring-1 ring-paper-line">
+                  <span className="sr-only">Quoted from the page: </span>“{l.quote}”
+                </blockquote>
+              ) : null}
+            </dd>
+          </div>
+        ))}
+      </dl>
+    </section>
+  );
+}
+
+/** Plans side by side, priced by code from verified quotes; the cheapest over a year is marked. */
+function PlansTable({ result }: { result: CheckResult }) {
+  const plans = result.plans ?? [];
+  if (plans.length < 2) return null;
+  const cur = result.costs.currency;
+  return (
+    <section aria-labelledby="plans-title">
+      <h3 id="plans-title" className="mb-3 text-base font-semibold">
+        Plans side by side
+      </h3>
+      <div className="overflow-x-auto rounded-2xl border border-line">
+        <table className="w-full min-w-[32rem] text-left text-sm">
+          <caption className="sr-only">Plans on this page with the price shown and the first-year cost</caption>
+          <thead className="bg-surface-2 text-xs text-muted">
+            <tr>
+              <th scope="col" className="px-4 py-2 font-medium">Plan</th>
+              <th scope="col" className="px-4 py-2 font-medium">Price shown</th>
+              <th scope="col" className="px-4 py-2 font-medium">First year</th>
+              <th scope="col" className="px-4 py-2 font-medium">On the page</th>
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-line">
+            {plans.map((p, i) => (
+              <tr key={`${p.name}-${i}`} className={p.cheapest ? "bg-allow-soft" : undefined}>
+                <th scope="row" className="px-4 py-2.5 font-medium">
+                  {p.name}
+                  {p.cheapest ? (
+                    <span className="ml-2 rounded-md border border-allow-line px-1.5 py-0.5 text-[11px] font-semibold uppercase tracking-wide text-allow">
+                      Cheapest over a year
+                    </span>
+                  ) : null}
+                </th>
+                <td className="num px-4 py-2.5">
+                  {money(p.price, cur)}
+                  {perPeriod(p.period)}
+                </td>
+                <td className="num px-4 py-2.5 font-semibold">{money(p.first_year, cur)}</td>
+                <td className="px-4 py-2.5 font-mono text-[12.5px] text-muted">“{p.quote}”</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      <p className="mt-2 text-xs text-subtle">First-year cost at the listed price, worked out by Guardrail, not the model.</p>
+    </section>
+  );
+}
+
 /** costs.first_year_breakdown is optional so the card works with older servers. */
 function firstYearBreakdown(costs: unknown): string | undefined {
   const b = (costs as { first_year_breakdown?: unknown } | null | undefined)?.first_year_breakdown;
@@ -173,7 +250,7 @@ function PriceVsYear({ result }: { result: CheckResult }) {
         </div>
         <div>
           <div className="flex items-baseline justify-between gap-3 text-sm">
-            <span className="text-muted">What the first year costs</span>
+            <span className="text-muted">What the first year costs{c.first_year_is_minimum ? " (at least)" : ""}</span>
             <span className={`num text-xl font-bold tracking-tight ${tone.text}`}>
               <span aria-hidden="true">{money(Math.round(yearShown * 100) / 100, c.currency)}</span>
               <span className="sr-only">{money(year, c.currency)}</span>
@@ -313,8 +390,18 @@ export function VerdictCard({
             />
             <Stat
               label="First-year total"
-              value={money(c.first_year_total, c.currency)}
-              sub={c.first_year_total === null ? undefined : "Estimate at the listed price"}
+              value={firstYearLabel(c)}
+              sub={
+                c.upfront_charge_unknown
+                  ? "The page doesn't show the amount charged up front"
+                  : c.usage_based
+                    ? "Depends on how much you use"
+                    : c.first_year_total === null
+                      ? undefined
+                      : c.first_year_is_minimum
+                        ? "A required cost has no price on the page"
+                        : "Estimate at the listed price"
+              }
               detail={c.first_year_total === null ? undefined : firstYearBreakdown(c)}
             />
           </dl>
@@ -337,6 +424,10 @@ export function VerdictCard({
             </ul>
           )}
         </section>
+
+        <ExitTerms result={result} />
+
+        <PlansTable result={result} />
 
         {result.text_trimmed ? (
           <p className="rounded-lg bg-surface-2 px-3 py-2 text-xs text-muted">

@@ -1,4 +1,4 @@
-import type { BillingPeriod, CheckResult, Decision, Severity } from "./types";
+import type { BillingPeriod, CheckResult, Decision, ExitTerm, Severity } from "./types";
 
 /** "$1,234.50" — always two decimals; other currencies show their code ("EUR 149.00"), never "$". */
 export function money(n: number | null | undefined, currency = "USD"): string {
@@ -65,7 +65,49 @@ export const RULE_LABEL: Record<string, string> = {
   page_instructions: "Hidden instructions",
   evidence: "Evidence",
   other_catches: "Fine print",
+  prepaid: "Paid up front",
+  usage_based: "Usage-based price",
 };
+
+/** Shown wherever the page says nothing about a way out. */
+export const EXIT_NOT_STATED = "Not stated on this page. Ask the seller.";
+
+export const EXIT_LABEL = {
+  refund: "Refund",
+  cancel: "How to cancel",
+  early_exit: "Cost to leave early",
+} as const;
+
+/**
+ * "How do I get out?" as plain lines: each answer with the page's own words,
+ * or "Not stated on this page. Ask the seller." Results from older servers
+ * have no exit field and get all three "not stated" lines.
+ */
+export function exitLines(r: Pick<CheckResult, "exit">): { label: string; text: string; quote: string | null }[] {
+  const line = (label: string, t: ExitTerm | undefined) =>
+    t ? { label, text: t.text, quote: t.quote } : { label, text: EXIT_NOT_STATED, quote: null };
+  return [
+    line(EXIT_LABEL.refund, r.exit?.refund),
+    line(EXIT_LABEL.cancel, r.exit?.cancel),
+    line(EXIT_LABEL.early_exit, r.exit?.early_exit),
+  ];
+}
+
+/** "How do I get out?" as text for an AI agent or the clipboard (quotes on one line each). */
+export function exitText(r: Pick<CheckResult, "exit">): string {
+  return [
+    "How do I get out?",
+    ...exitLines(r).map(
+      (l) => `- ${l.label}: ${l.text}${l.quote ? ` On the page: "${l.quote.replace(/\s+/g, " ").trim()}"` : ""}`
+    ),
+  ].join("\n");
+}
+
+/** "First-year total" label value: "at least $120.00" when a required cost has no amount on the page. */
+export function firstYearLabel(c: CheckResult["costs"]): string {
+  if (c.first_year_total === null) return money(null);
+  return `${c.first_year_is_minimum ? "at least " : ""}${money(c.first_year_total, c.currency)}`;
+}
 
 export function seconds(ms: number): string {
   return `${(ms / 1000).toFixed(ms < 10_000 ? 2 : 1)} s`;
@@ -82,13 +124,16 @@ export function summarise(r: CheckResult): string {
   const lines = [
     `Guardrail: ${DECISION_LABEL[r.decision].toUpperCase()}${r.site ? ` — ${r.site}` : ""}`,
     r.intent ? `Intent: ${r.intent}` : "",
-    `Due today: ${money(c.due_today, c.currency)} · Recurring: ${c.recurring === null ? "—" : money(c.recurring, c.currency) + perPeriod(c.billing_period)} · First-year total (estimate): ${money(c.first_year_total, c.currency)}`,
+    `Due today: ${money(c.due_today, c.currency)} · Recurring: ${c.recurring === null ? "—" : money(c.recurring, c.currency) + perPeriod(c.billing_period)} · First-year total (estimate): ${firstYearLabel(c)}`,
+    c.upfront_charge_unknown ? "The page doesn't show the amount charged up front." : "",
     "",
     ...r.reasons.map(
       (x) =>
         `- [${SEVERITY_LABEL[x.severity]}] ${x.message}${x.evidence ? `\n  On the page: "${x.evidence}"` : ""}`
     ),
     r.reasons.length === 0 ? "No catches found." : "",
+    "",
+    exitText(r),
     "",
     `Checked in ${seconds(r.latency_ms)} with ${modelName(r.model)}. Guidance only, not financial or legal advice.`,
   ];
