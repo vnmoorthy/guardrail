@@ -1,12 +1,17 @@
-import { assertTrustedRequest, describeIssues, readJson } from "@/lib/api";
+import { assertLocalHost, assertTrustedRequest, describeIssues, readJson } from "@/lib/api";
 import { GuardrailError, errorResponse } from "@/lib/errors";
 import { loadDefaultRules, loadRules, saveRules } from "@/lib/store";
 import { RulesSchema } from "@/lib/types";
 
 export const dynamic = "force-dynamic";
 
-export async function GET() {
-  return Response.json({ rules: await loadRules(), defaults: await loadDefaultRules() });
+export async function GET(request: Request) {
+  try {
+    assertLocalHost(request);
+    return Response.json({ rules: await loadRules(), defaults: await loadDefaultRules() });
+  } catch (err) {
+    return errorResponse(err);
+  }
 }
 
 /** Replace the full rule set (validated). */

@@ -300,7 +300,7 @@ async function runCheck() {
     }
     loading.step(1);
     const slow = setTimeout(() => loading.step(2), 1400);
-    const url = /^https?:/i.test(page.url) ? page.url : undefined;
+    const url = Guardrail.cleanPageUrl(page.url);
     const intent = ui.intent.value.trim() || undefined;
     let result;
     try {
@@ -377,7 +377,8 @@ function renderVerdict(r, { pageTitle = "", checkedAt = null } = {}) {
   const site = r.site || hostOf(r.url) || "this page";
   const costs = r.costs || {};
   const period = PERIOD[costs.billing_period] || PERIOD.other;
-  const recurring = costs.billing_period === "one_time" ? null : money(costs.recurring);
+  const cur = costs.currency || "USD";
+  const recurring = costs.billing_period === "one_time" ? null : money(costs.recurring, cur);
   const reasons = [...(r.reasons || [])].sort((a, b) => (SEVERITY_ORDER[a.severity] ?? 3) - (SEVERITY_ORDER[b.severity] ?? 3));
   const trialDays = Number(r.trial_days) || 0;
 
@@ -420,9 +421,9 @@ function renderVerdict(r, { pageTitle = "", checkedAt = null } = {}) {
       ? h(
           "dl",
           { class: "costs", style: "margin:0" },
-          costCell("Due today", money(costs.due_today)),
+          costCell("Due today", money(costs.due_today, cur)),
           costCell("Then", recurring, recurring ? period.short : ""),
-          costCell("First year", money(costs.first_year_total), "est.", "Estimated from the prices on the page; intro prices and taxes may change it.")
+          costCell("First year", money(costs.first_year_total, cur), "est.", "Estimated from the prices on the page; intro prices and taxes may change it.")
         )
       : null,
     reasons.length
@@ -473,9 +474,10 @@ function summaryText(r) {
   const lines = [`Guardrail: ${head.word} — ${r.site || hostOf(r.url) || "this page"}`];
   if (r.intent) lines.push(`Buying: ${r.intent}`);
   const costBits = [];
-  if (money(c.due_today)) costBits.push(`Due today ${money(c.due_today)}`);
-  if (c.billing_period !== "one_time" && money(c.recurring)) costBits.push(`then ${money(c.recurring)} ${period.long}`.trim());
-  if (money(c.first_year_total)) costBits.push(`first year ≈ ${money(c.first_year_total)}`);
+  const cur = c.currency || "USD";
+  if (money(c.due_today, cur)) costBits.push(`Due today ${money(c.due_today, cur)}`);
+  if (c.billing_period !== "one_time" && money(c.recurring, cur)) costBits.push(`then ${money(c.recurring, cur)} ${period.long}`.trim());
+  if (money(c.first_year_total, cur)) costBits.push(`first year ≈ ${money(c.first_year_total, cur)}`);
   if (costBits.length) lines.push(costBits.join(", "));
   if (r.reasons && r.reasons.length) {
     lines.push("", "Why:");

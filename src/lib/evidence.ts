@@ -69,6 +69,12 @@ export function verifyEvidence(ex: Extraction, pageText: string): EvidenceCheck 
     const field = ex[f];
     if (field.value !== null && field.quote && !check(field.quote)) unverifiedFields.add(f);
   }
+  // A price must be backed by a quote that shows that very amount: a missing
+  // quote, or a quote like "Add to cart" for a $9 price, proves nothing.
+  for (const f of ["price_today", "recurring_price"] as const) {
+    const { value, quote } = ex[f];
+    if (value !== null && (!quote || !quoteShowsAmount(value, quote))) unverifiedFields.add(f);
+  }
   for (const list of [ex.pre_ticked_addons, ex.added_fees, ex.other_catches]) {
     for (const item of list) check(item.quote);
   }
@@ -80,6 +86,15 @@ function numberPattern(n: number): string {
   const [int, dec] = n.toFixed(2).split(".");
   const intPat = Number(int).toLocaleString("en-US").replace(/,/g, ",?");
   return dec === "00" ? `${intPat}(?:\\.0{1,2})?` : `${intPat}\\.${dec.replace(/0$/, "")}0?`;
+}
+
+/**
+ * True if the quote contains this amount ("$1,188" for 1188, "149 €" for 149).
+ * A zero price is also shown by "free".
+ */
+export function quoteShowsAmount(value: number, quote: string): boolean {
+  if (value === 0 && /\bfree\b/i.test(quote)) return true;
+  return new RegExp(`(?<![\\d,.])${numberPattern(value)}(?!\\d|\\.\\d)`, "i").test(quote);
 }
 
 /** True if the quote shows this exact amount as a per-month price ("$499/month", "$499 per month"). */

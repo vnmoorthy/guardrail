@@ -160,7 +160,7 @@ describe("evaluate", () => {
 describe("computeCosts", () => {
   it("one-time purchase: first year = price today", () => {
     const c = computeCosts(extraction({ price_today: ev(29.99), billing_period: ev("one_time" as const) }));
-    expect(c).toEqual({ due_today: 29.99, recurring: null, billing_period: "one_time", first_year_total: 29.99 });
+    expect(c).toEqual({ currency: "USD", due_today: 29.99, recurring: null, billing_period: "one_time", first_year_total: 29.99 });
   });
 
   it("monthly plan paid today: 12 payments in the first year", () => {
@@ -206,5 +206,113 @@ describe("computeCosts trial boundaries", () => {
     [90, 90],
   ])("%i-day trial → $%i in the first year", (days, total) => {
     expect(monthly(days)).toBe(total);
+  });
+});
+
+describe("spending limit counts what is charged today (F21)", () => {
+  it("blocks $599 due today even when the monthly price is within the limit", () => {
+    const ex = extraction({
+      price_today: ev(599, "$599.00 due today for equipment"),
+      recurring_price: ev(19.99, "Monitoring is $19.99/month"),
+      billing_period: ev("monthly" as const, "Monitoring is $19.99/month"),
+    });
+    const r = evaluate(ex, rules({ monthly_budget_usd: 100 }));
+    expect(r.decision).toBe("BLOCK");
+    const budget = r.reasons.filter((x) => x.rule === "monthly_budget_usd");
+    expect(budget).toHaveLength(1);
+    expect(budget[0]?.message).toContain("Charges $599.00 today");
+  });
+  it("blocks a prepaid $1,188 a year billed today", () => {
+    const ex = extraction({
+      price_today: ev(1188, "$1,188 per year, billed today"),
+      recurring_price: ev(1188, "$1,188 per year, billed today"),
+      billing_period: ev("annual" as const, "per year"),
+    });
+    const r = evaluate(ex, rules({ monthly_budget_usd: 100 }));
+    expect(r.decision).toBe("BLOCK");
+    expect(r.reasons.some((x) => x.message.includes("Charges $1188.00 today"))).toBe(true);
+  });
+  it("reports one reason, not two, when the monthly price is also what's due today", () => {
+    const ex = extraction({ price_today: ev(499), recurring_price: ev(499), billing_period: ev("monthly" as const) });
+    expect(evaluate(ex, rules()).reasons.filter((x) => x.rule === "monthly_budget_usd")).toHaveLength(1);
+  });
+});
+
+describe("weekly billing (F22)", () => {
+  it("converts $69.99 a week to a monthly cost and a 52-payment first year", () => {
+    const ex = extraction({
+      price_today: ev(69.99),
+      recurring_price: ev(69.99),
+      billing_period: ev("weekly" as const),
+    });
+    const r = evaluate(ex, rules({ monthly_budget_usd: 100 }));
+    expect(r.reasons.find((x) => x.rule === "monthly_budget_usd")?.message).toContain("$303.29 a month");
+    expect(computeCosts(ex).first_year_total).toBe(3639.48);
+  });
+  it("biweekly is 26 payments a year", () => {
+    const ex = extraction({ price_today: ev(10), recurring_price: ev(10), billing_period: ev("biweekly" as const) });
+    expect(computeCosts(ex).first_year_total).toBe(260);
+  });
+});
+
+describe("first-year total without double counting (F23)", () => {
+  it("Coursera: $199 today, $199/year, 7-day trial mentioned → $199", () => {
+    const ex = extraction({
+      price_today: ev(199),
+      recurring_price: ev(199),
+      billing_period: ev("annual" as const),
+      trial_days: ev(7),
+    });
+    expect(computeCosts(ex).first_year_total).toBe(199);
+  });
+  it("a free trial (nothing today) still delays the first charge", () => {
+    const ex = extraction({ price_today: ev(0), recurring_price: ev(10), billing_period: ev("monthly" as const), trial_days: ev(30) });
+    expect(computeCosts(ex).first_year_total).toBe(110);
+  });
+  it("concert ticket: fees inside a quoted total are not added twice", () => {
+    const ex = extraction({
+      price_today: ev(109.45, "Total due today: $109.45"),
+      billing_period: ev("one_time" as const),
+      added_fees: [{ name: "Service and facility fees", amount: 29.45, quote: "Fees $29.45" }],
+    });
+    expect(computeCosts(ex).first_year_total).toBe(109.45);
+    const fee = evaluate(ex, rules()).reasons.find((x) => x.rule === "max_added_fees_percent");
+    expect(fee?.message).toContain("36.8%");
+  });
+  it("fees on top of a headline price are still added", () => {
+    const ex = extraction({
+      price_today: ev(80, "Ticket $80.00"),
+      billing_period: ev("one_time" as const),
+      added_fees: [{ name: "Fees", amount: 29.45, quote: "Fees $29.45" }],
+    });
+    expect(computeCosts(ex).first_year_total).toBe(109.45);
+  });
+});
+
+describe("early-termination fee wording (F24)", () => {
+  it("quotes a text fee instead of 'Cancelling early costs <text>'", () => {
+    const ex = extraction({ price_today: ev(10), early_termination_fee: ev("Early cancel fees apply") });
+    const msg = evaluate(ex, rules()).reasons.find((x) => x.rule === "block_if_early_termination_fee")?.message;
+    expect(msg).toBe('This plan has an early-termination fee ("Early cancel fees apply"); your rules block any early-termination fee.');
+  });
+});
+
+describe("other currencies (F26)", () => {
+  const eur = extraction({
+    currency: "EUR",
+    price_today: ev(149, "Abonnement Premium: 149 € par mois"),
+    recurring_price: ev(149, "Abonnement Premium: 149 € par mois"),
+    billing_period: ev("monthly" as const),
+  });
+  it("asks instead of comparing euros with a dollar limit, and never says $", () => {
+    const r = evaluate(eur, rules({ monthly_budget_usd: 100, allow_subscriptions: "allow" }));
+    expect(r.decision).toBe("ASK");
+    expect(r.reasons.map((x) => x.rule)).toContain("currency");
+    expect(r.reasons.map((x) => x.rule)).not.toContain("monthly_budget_usd");
+    expect(r.reasons.every((x) => !x.message.includes("$149"))).toBe(true);
+    expect(computeCosts(eur).currency).toBe("EUR");
+  });
+  it("treats a page without a currency as US dollars", () => {
+    expect(computeCosts(extraction({ price_today: ev(5) })).currency).toBe("USD");
   });
 });

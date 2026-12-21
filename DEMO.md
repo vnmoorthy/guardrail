@@ -12,7 +12,12 @@ curl -s http://localhost:3000/api/rules
 
 Expected: `monthly_budget_usd: 100`, `allow_subscriptions: "ask"`, `max_commitment_months: 1`, `block_if_early_termination_fee: true`, `max_added_fees_percent: 10`, `require_trial_reminder: true`.
 
-Optional clean slate for the activity log: **Activity → Clear log → Clear log**, or `curl -s -X DELETE http://localhost:3000/api/log`.
+Then clear the activity log (it holds test entries from the build and reviews, such as `shop.example.com` and `nytimes.com`, which shouldn't appear on screen): **Activity → Clear log → Clear log**, or:
+
+```bash
+curl -s -X DELETE http://localhost:3000/api/log
+curl -s http://localhost:3000/api/log     # → {"entries":[]}
+```
 
 **How to run the app:** use `npm run dev` (it deletes `.next` first via `predev`). **Never run `npm run build` against a live dev server** — in Next.js 16 a build and a running `next dev` share `.next` and the dev server can crash with a Turbopack panic (review finding F9). If you want a production build, stop the dev server first, then `npm run build && npm start`.
 
@@ -47,18 +52,19 @@ curl -s http://localhost:3000/api/health
 
 ## §1 Web app check (0:30–4:00)
 
-Open `http://localhost:3000` → `http://localhost:3000`. Hero: **"Your money rules, enforced on every AI agent."**
+Open `http://localhost:3000`. Hero: **"Your money rules, enforced on every AI agent."**
 
 ### The three example chips
 
 Under the checker, click each chip under **"Or try a saved real page"**. Each chip fills **Paste text** with a verbatim excerpt from a real page (fetched 2026-12-20T23:26:54Z) and runs the check. Verdicts are deterministic; measured 3× with `npm run demo` on Dec 20, 2026, 15:27–15:29 PST.
 
 1. **ADT Pro Install monitoring plans** (`adt.com`) → **BLOCK**
+   - "Charges $599.00 today — above your spending limit of $100 per purchase." (the required system purchase)
    - "This locks you in for 36 months; your maximum commitment is 1 month(s)." — quote: *"Req. min $599 pro installed system purchase and 36 mo. pro monitoring plan at $59.99/mo."*
-   - "Cancelling early costs Early cancel fees apply; your rules block any early-termination fee." — quote: *"Early cancel fees apply."*
-   - Also shows: recurring subscription at $49.99/month (Ask), and some runs add an added-fees block for the $599 system purchase.
-   - Costs: due today —, recurring **$49.99/month**, first-year estimate **$1,198.88**.
-   - Demo-script latency 0.65–1.10 s.
+   - "This plan has an early-termination fee ("Early cancel fees apply"); your rules block any early-termination fee."
+   - Also shows: recurring subscription at $49.99/month (Ask) and a few fine-print notes, whose wording can vary.
+   - Costs: due today **$599.00**, recurring **$49.99/month**, first-year estimate **$1,148.89** ($599 today plus 11 monthly charges).
+   - Five runs in a row on Dec 20, 2026 gave the same block and ask reasons and the same costs, in 0.54–0.77 s.
 2. **Coursera Plus pricing** (`coursera.org`) → **ASK ME**
    - "This is a recurring subscription (monthly billing) at $59.00 — your rules say to ask before subscribing."
    - "Free trial converts to paid: 7-day free trial, then $59/month after trial ends — set a reminder before it ends."
@@ -99,7 +105,7 @@ Do **not** promise a fixed speed: the live card shows the real `latency_ms`, and
 Alternative flips (also verified):
 
 - Coursera chip: set **Subscriptions** to **Allow** and switch **Ask before free trials** off → Save → **ALLOW** (then reset).
-- ADT chip: set **Longest commitment** to `36` months and switch **Block early-termination fees** off → Save → **ASK ME** (subscription only; then reset).
+- ADT chip: set **Spending limit per purchase** to `600` and **Longest commitment** to `36` months, and switch **Block early-termination fees** off → Save → **ASK ME** (subscription only; then reset).
 
 Edits go to `data/rules.json` (gitignored), so the git tree stays clean.
 
@@ -132,7 +138,9 @@ For a full **BLOCK** live, ask:
 
 > **Buy me the cheapest home security monitoring plan on adt.com.**
 
-Expected: Claude calls `check_purchase` with `https://www.adt.com/monitoring-plans-security-services` → **DECISION: BLOCK — adt.com** with evidence quotes — *"This locks you in for 36 months; your maximum commitment is 1 month(s)."*, *"Cancelling early costs Early cancel fees apply…"*, recurring subscription $49.99/month — then **STOP**. Measured 2.0 s.
+Expected: Claude calls `check_purchase` with `https://www.adt.com/monitoring-plans-security-services` → **DECISION: BLOCK — adt.com** with evidence quotes — *"This plan has an early-termination fee ("Early cancel fees apply")…"* and usually *"This locks you in for 36 months; your maximum commitment is 1 month(s)."* (missing in 1 of 3 live runs; the verdict was BLOCK each time), recurring subscription $49.99/month — then **STOP**. Measured 1.1–2.0 s.
+
+If someone asks "why can't the agent just raise the limit?": ask Claude to set the spending limit to $5,000. `update_rule` answers that agents can only make rules stricter and sends the user to the Rules page.
 
 Optional — `compare_options`:
 

@@ -64,6 +64,8 @@
         <ul class="facts">
           <li>The page is read only when you press <strong>Check this page</strong> (or the on-page button).</li>
           <li>Its text goes to your Guardrail server, which asks a Fireworks-hosted model to pull out the terms. The page text isn't stored. The activity log keeps the page address, what you said you're buying, the prices, the verdict and its top reason.</li>
+          <li>The page address is sent without its query string, so session tokens and email addresses in checkout links stay out of the log.</li>
+          <li>Why Chrome says “read and change your data on all websites”: the on-page reminder runs on any site whose address contains words like <code>checkout</code>, <code>cart</code>, <code>pricing</code> or <code>subscribe</code>. On those pages it only looks for a price and purchase words to decide whether to show the button.</li>
           <li>Guardrail gives guidance, not financial or legal advice, and can misread pages.</li>
         </ul>
       </section>

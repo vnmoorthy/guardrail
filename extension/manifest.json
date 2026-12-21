@@ -27,9 +27,19 @@
   "background": {
     "service_worker": "background.js"
   },
-  "permissions": ["activeTab", "scripting", "storage"],
-  "host_permissions": ["http://localhost/*", "http://127.0.0.1/*"],
-  "optional_host_permissions": ["http://*/*", "https://*/*"],
+  "permissions": [
+    "activeTab",
+    "scripting",
+    "storage"
+  ],
+  "host_permissions": [
+    "http://localhost/*",
+    "http://127.0.0.1/*"
+  ],
+  "optional_host_permissions": [
+    "http://*/*",
+    "https://*/*"
+  ],
   "content_scripts": [
     {
       "matches": [
@@ -38,7 +48,6 @@
         "*://*/*cart*",
         "*://*/*basket*",
         "*://*/*pricing*",
-        "*://*/*plans*",
         "*://*/*subscribe*",
         "*://*/*subscription*",
         "*://*/*membership*",
@@ -46,14 +55,17 @@
         "*://*/*payment*",
         "*://*/*purchase*",
         "*://*/*upgrade*",
-        "*://*/*trial*",
         "*://*/*signup*",
-        "*://*/*sign-up*",
-        "*://*/*buy*",
-        "*://*/*order*"
+        "*://*/*sign-up*"
       ],
-      "exclude_matches": ["http://localhost/*", "http://127.0.0.1/*"],
-      "js": ["grab.js", "content.js"],
+      "exclude_matches": [
+        "http://localhost/*",
+        "http://127.0.0.1/*"
+      ],
+      "js": [
+        "grab.js",
+        "content.js"
+      ],
       "run_at": "document_idle"
     }
   ]

@@ -54,6 +54,21 @@ describe("rules store", () => {
     expect(JSON.parse(readFileSync(path.join(home, "data", "rules.json"), "utf8")).max_commitment_months).toBe(6);
     expect(await resetRules()).toEqual(defaults);
   });
+  it("lets agents tighten rules but never loosen them (F28)", async () => {
+    await resetRules();
+    const strict = { stricterOnly: true };
+    expect((await updateRule("monthly_budget_usd", 50, strict)).monthly_budget_usd).toBe(50);
+    await expect(updateRule("monthly_budget_usd", 5000, strict)).rejects.toThrow(/only make rules stricter/);
+    expect((await loadRules()).monthly_budget_usd).toBe(50);
+    expect((await updateRule("allow_subscriptions", "block", strict)).allow_subscriptions).toBe("block");
+    await expect(updateRule("allow_subscriptions", "allow", strict)).rejects.toMatchObject({ code: "forbidden" });
+    await expect(updateRule("block_if_early_termination_fee", false, strict)).rejects.toThrow(/Rules page/);
+    await expect(updateRule("max_commitment_months", 99, strict)).rejects.toThrow(/stricter/);
+    await expect(updateRule("max_added_fees_percent", 100, strict)).rejects.toThrow(/stricter/);
+    await expect(updateRule("require_trial_reminder", false, strict)).rejects.toThrow(/stricter/);
+    // The user (web Rules page) can still loosen.
+    expect((await updateRule("monthly_budget_usd", 5000)).monthly_budget_usd).toBe(5000);
+  });
   it("resets to defaults", async () => {
     await updateRule("allow_subscriptions", "block");
     expect(await resetRules()).toEqual(DEFAULT_RULES);

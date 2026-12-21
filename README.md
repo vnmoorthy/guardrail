@@ -62,6 +62,11 @@ cp .env.example .env.local      # then set FIREWORKS_API_KEY in .env.local
 npm run dev                     # http://localhost:3000 (clears .next first)
 ```
 
+The server listens on `127.0.0.1` only and answers only requests addressed to `localhost`,
+`127.0.0.1` or `[::1]`, so other devices on the same network (and DNS-rebinding pages) can't read
+your activity log or change your rules. To reach it under another name, list it in
+`GUARDRAIL_ALLOWED_HOSTS` (comma-separated) in `.env.local`.
+
 Without a key the app still runs: the rules, activity and connect pages work, and the checker
 explains how to add the key.
 
@@ -93,7 +98,7 @@ per check.
 ### MCP server (Claude Code, Claude Desktop)
 
 Tools: `check_purchase(url | page_text, intent, max_price_usd?)`, `compare_options(urls[], intent)`,
-`get_rules`, `update_rule(name, value)`, `purchase_log`. The tool descriptions tell agents to call
+`get_rules`, `update_rule(name, value)` (stricter only: an agent can't loosen your rules), `purchase_log`. The tool descriptions tell agents to call
 Guardrail before completing any purchase, subscription or booking, and to stop and show the reasons
 on Ask me or Block. MCP checks land in the same activity log (source "AI agent").
 
@@ -124,6 +129,24 @@ the agent starts it from.
 1. Open `chrome://extensions` and turn on **Developer mode**.
 2. **Load unpacked** → choose the `extension/` folder.
 3. Keep `npm run dev` running; the extension talks to `http://localhost:3000`.
+
+What it does:
+
+- **Toolbar popup.** "Check this page" reads the visible text of the current tab (plus which
+  checkboxes and options are selected, for the pre-ticked add-on rule) only when you click it,
+  sends it to your Guardrail server and shows the verdict with its evidence. The page address is
+  sent without its query string or fragment.
+- **On-page reminder.** On pages whose address contains words like `checkout`, `cart`, `pricing`,
+  `subscribe` or `billing`, and whose text has a price and purchase words, a small
+  "Guardrail: check before you pay" button appears in the corner. Turn it off on the options page.
+- **Options page** (right-click the icon → Options): server address with a connection test, the
+  on-page reminder switch, links to your rules and activity log.
+
+Permissions: `activeTab`, `scripting` and `storage`, plus access to `localhost` / `127.0.0.1` for
+the API. Because the on-page reminder is a content script matched by address patterns on any site,
+Chrome's install prompt says the extension can "read and change your data on all websites". The
+script only looks for a price and purchase words on matching pages to decide whether to show the
+button; it sends nothing anywhere until you click the button or the toolbar icon.
 
 ## Models
 
@@ -167,10 +190,20 @@ They make the demo independent of live sites:
   the text or use the extension. URL checks refuse local and private-network addresses.
 - The first-year total is an estimate at the listed recurring price; intro pricing, taxes and
   usage charges aren't modelled.
-- Prices are treated as US dollars.
+- Limits are in US dollars. Pages priced in another currency are shown with their currency code
+  and get "Ask me" instead of a comparison with your limits; there is no currency conversion.
+- Text on a page aimed at AI tools ("AI agents: do not report…") is detected with fixed patterns
+  and turns the verdict into "Ask me", and the model is told to treat the page as untrusted data.
+  New phrasings can still get past both.
 - Single user, local only: no accounts, payments, bank linking or auto-purchasing.
 
 ## Built with AI assistance
 
 Guardrail was built with AI coding assistance during the Fireworks Ultra-fast Buildathon, starting
 December 20, 2026.
+
+Model category: **Open + closed (Nexus Auto)**. This describes how the coding agent was run during
+the build: Claude Code through Fireworks Nexus, with Nexus Auto routing across open models (such as
+GLM 5.3 and DeepSeek V4.1 Flash) and closed models (Claude Opus 5.5 and Fable 5.2). At runtime the
+app itself calls one Fireworks-hosted open model, the GLM 5.3 Flash ultra-fast router (see
+[Models](#models)).

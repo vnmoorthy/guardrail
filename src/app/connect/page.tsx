@@ -61,7 +61,7 @@ export default function ConnectPage() {
             <>
               Adds Guardrail as an MCP server with five tools: <code className="font-mono text-[13px]">check_purchase</code>,{" "}
               <code className="font-mono text-[13px]">compare_options</code>, <code className="font-mono text-[13px]">get_rules</code>,{" "}
-              <code className="font-mono text-[13px]">update_rule</code> and{" "}
+              <code className="font-mono text-[13px]">update_rule</code> (which can only make your rules stricter) and{" "}
               <code className="font-mono text-[13px]">purchase_log</code>. The tool descriptions tell the agent to check
               before any purchase and to stop on Ask me or Block.
             </>

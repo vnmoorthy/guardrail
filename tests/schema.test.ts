@@ -31,9 +31,22 @@ describe("ExtractionSchema", () => {
     const bad = { ...extraction(), price_today: { value: "$9.99", quote: "$9.99" } };
     expect(ExtractionSchema.safeParse(bad).success).toBe(false);
   });
-  it("rejects an unknown billing period", () => {
-    const bad = { ...extraction(), billing_period: { value: "weekly-ish", quote: "x" } };
-    expect(ExtractionSchema.safeParse(bad).success).toBe(false);
+  it("maps an unknown billing period to \"other\" instead of failing (F22)", () => {
+    const odd = { ...extraction(), billing_period: { value: "every-4-weeks", quote: "x" } };
+    const p = ExtractionSchema.safeParse(odd);
+    expect(p.success).toBe(true);
+    expect(p.data?.billing_period.value).toBe("other");
+  });
+  it("accepts weekly and biweekly billing (F22)", () => {
+    for (const value of ["weekly", "biweekly"]) {
+      const p = ExtractionSchema.safeParse({ ...extraction(), billing_period: { value, quote: "x" } });
+      expect(p.data?.billing_period.value).toBe(value);
+    }
+  });
+  it("reads the currency code and drops a malformed one (F26)", () => {
+    expect(ExtractionSchema.parse({ ...extraction(), currency: "eur" }).currency).toBe("EUR");
+    expect(ExtractionSchema.parse({ ...extraction(), currency: "euros" }).currency).toBeNull();
+    expect(ExtractionSchema.parse(extraction()).currency).toBeUndefined();
   });
   it("rejects a missing field", () => {
     const { price_today: _omit, ...rest } = extraction();

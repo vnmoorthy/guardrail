@@ -30,7 +30,7 @@ const BADGE: Record<Decision, string> = {
   BLOCK: "bg-block-soft text-block border-block-line",
 };
 
-const PERIODS = new Set(["one_time", "monthly", "quarterly", "semiannual", "annual", "other"]);
+const PERIODS = new Set(["one_time", "weekly", "biweekly", "monthly", "quarterly", "semiannual", "annual", "other"]);
 
 function when(iso: string) {
   const d = new Date(iso);
@@ -43,9 +43,9 @@ function when(iso: string) {
 function price(e: LogEntry) {
   if (e.recurring_price !== null) {
     const p = PERIODS.has(e.billing_period ?? "") ? (e.billing_period as BillingPeriod) : null;
-    return `${money(e.recurring_price)}${perPeriod(p)}`;
+    return `${money(e.recurring_price, e.currency ?? "USD")}${perPeriod(p)}`;
   }
-  return e.price_today !== null ? money(e.price_today) : "—";
+  return e.price_today !== null ? money(e.price_today, e.currency ?? "USD") : "—";
 }
 
 export function ActivityLog() {

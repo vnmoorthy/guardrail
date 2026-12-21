@@ -1,13 +1,25 @@
 import type { BillingPeriod, CheckResult, Decision, Severity } from "./types";
 
-/** "$1,234.50" — always two decimals for money. */
-export function money(n: number | null | undefined): string {
+/** "$1,234.50" — always two decimals; other currencies show their code ("EUR 149.00"), never "$". */
+export function money(n: number | null | undefined, currency = "USD"): string {
   if (n === null || n === undefined) return "—";
-  return n.toLocaleString("en-US", { style: "currency", currency: "USD" });
+  try {
+    return n
+      .toLocaleString("en-US", {
+        style: "currency",
+        currency,
+        currencyDisplay: currency === "USD" ? "symbol" : "code",
+      })
+      .replace(/\u00a0/g, " "); // let "EUR 1,788.00" wrap after the code, not inside the number
+  } catch {
+    return `${n.toFixed(2)} ${currency}`;
+  }
 }
 
 const PERIOD: Record<BillingPeriod, string> = {
   one_time: "one-time",
+  weekly: "wk",
+  biweekly: "2 wk",
   monthly: "mo",
   quarterly: "qtr",
   semiannual: "6 mo",
@@ -49,6 +61,8 @@ export const RULE_LABEL: Record<string, string> = {
   max_price_usd: "Price cap",
   cancel_method: "Cancellation",
   price_found: "Price",
+  currency: "Currency",
+  page_instructions: "Hidden instructions",
   evidence: "Evidence",
   other_catches: "Fine print",
 };
@@ -68,7 +82,7 @@ export function summarise(r: CheckResult): string {
   const lines = [
     `Guardrail: ${DECISION_LABEL[r.decision].toUpperCase()}${r.site ? ` — ${r.site}` : ""}`,
     r.intent ? `Intent: ${r.intent}` : "",
-    `Due today: ${money(c.due_today)} · Recurring: ${c.recurring === null ? "—" : money(c.recurring) + perPeriod(c.billing_period)} · First-year total (estimate): ${money(c.first_year_total)}`,
+    `Due today: ${money(c.due_today, c.currency)} · Recurring: ${c.recurring === null ? "—" : money(c.recurring, c.currency) + perPeriod(c.billing_period)} · First-year total (estimate): ${money(c.first_year_total, c.currency)}`,
     "",
     ...r.reasons.map(
       (x) =>

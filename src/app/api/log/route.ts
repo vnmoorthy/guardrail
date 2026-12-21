@@ -1,13 +1,18 @@
-import { assertTrustedRequest } from "@/lib/api";
+import { assertLocalHost, assertTrustedRequest } from "@/lib/api";
 import { errorResponse } from "@/lib/errors";
 import { clearLog, readLog } from "@/lib/store";
 
 export const dynamic = "force-dynamic";
 
 /** Newest first. */
-export async function GET() {
-  const log = await readLog();
-  return Response.json({ entries: log.reverse() });
+export async function GET(request: Request) {
+  try {
+    assertLocalHost(request);
+    const log = await readLog();
+    return Response.json({ entries: log.reverse() });
+  } catch (err) {
+    return errorResponse(err);
+  }
 }
 
 export async function DELETE(request: Request) {

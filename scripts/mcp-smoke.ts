@@ -65,6 +65,15 @@ async function main() {
   if (!bad.isError) fail("update_rule accepted a negative budget");
   console.log("✓ update_rule rejects invalid values");
 
+  const looser = await client.callTool({
+    name: "update_rule",
+    arguments: { name: "monthly_budget_usd", value: parsed.monthly_budget_usd + 1000 },
+  });
+  if (!looser.isError) fail("update_rule let an agent raise the spending limit");
+  const after = JSON.parse(textOf(await client.callTool({ name: "get_rules", arguments: {} })));
+  if (after.monthly_budget_usd !== parsed.monthly_budget_usd) fail("the spending limit changed after a refused update");
+  console.log("✓ update_rule refuses to loosen the user's rules");
+
   const log = textOf(await client.callTool({ name: "purchase_log", arguments: {} }));
   console.log(`✓ purchase_log: ${log.split("\n")[0]}`);
 

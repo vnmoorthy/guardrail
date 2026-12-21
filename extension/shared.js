@@ -118,12 +118,44 @@ const Guardrail = (() => {
 
   // ---------- formatting ----------
 
-  const money = (n) =>
-    typeof n === "number" && Number.isFinite(n)
-      ? n.toLocaleString("en-US", { style: "currency", currency: "USD", minimumFractionDigits: 2, maximumFractionDigits: 2 })
-      : null;
+  /** "$19.99" for US dollars; other currencies show their code ("EUR 149.00"), never "$". */
+  const money = (n, currency = "USD") => {
+    if (typeof n !== "number" || !Number.isFinite(n)) return null;
+    const code = typeof currency === "string" && /^[A-Z]{3}$/.test(currency) ? currency : "USD";
+    try {
+      return n.toLocaleString("en-US", {
+        style: "currency",
+        currency: code,
+        currencyDisplay: code === "USD" ? "symbol" : "code",
+        minimumFractionDigits: 2,
+        maximumFractionDigits: 2,
+      });
+    } catch {
+      return `${n.toFixed(2)} ${code}`;
+    }
+  };
+
+  /**
+   * The page address to send with a check: no query string or fragment
+   * (checkout URLs carry session tokens and email addresses) and never longer
+   * than the server accepts.
+   */
+  function cleanPageUrl(raw) {
+    if (!raw || !/^https?:/i.test(raw)) return undefined;
+    try {
+      const u = new URL(raw);
+      u.search = "";
+      u.hash = "";
+      const s = u.toString();
+      return s.length <= 2048 ? s : u.origin + "/";
+    } catch {
+      return undefined;
+    }
+  }
 
   const PERIOD = {
+    weekly: { short: "/wk", long: "per week" },
+    biweekly: { short: "/2 wk", long: "every 2 weeks" },
     monthly: { short: "/mo", long: "per month" },
     quarterly: { short: "/quarter", long: "per quarter" },
     semiannual: { short: "/6 mo", long: "every 6 months" },
@@ -275,6 +307,7 @@ const Guardrail = (() => {
     ApiError,
     api,
     money,
+    cleanPageUrl,
     PERIOD,
     seconds,
     hostOf,

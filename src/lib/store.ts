@@ -1,4 +1,5 @@
 import { randomUUID } from "crypto";
+import { isStricterOrEqual } from "./rules-engine";
 import { promises as fs } from "fs";
 import path from "path";
 import { z } from "zod";
@@ -117,7 +118,15 @@ export async function resetRules(): Promise<Rules> {
 
 export const RULE_NAMES = Object.keys(DEFAULT_RULES) as (keyof Rules)[];
 
-export async function updateRule(name: string, value: unknown): Promise<Rules> {
+/**
+ * Change one rule. With `stricterOnly` (used for AI agents over MCP) a change
+ * that would loosen the rule is refused: only the user may loosen their rules.
+ */
+export async function updateRule(
+  name: string,
+  value: unknown,
+  opts: { stricterOnly?: boolean } = {}
+): Promise<Rules> {
   if (!RULE_NAMES.includes(name as keyof Rules)) {
     throw new GuardrailError(
       "bad_input",
@@ -130,6 +139,13 @@ export async function updateRule(name: string, value: unknown): Promise<Rules> {
     throw new GuardrailError(
       "bad_input",
       `Invalid value for ${name}: ${parsed.error.issues[0]?.message ?? "rejected"}.`
+    );
+  }
+  const key = name as keyof Rules;
+  if (opts.stricterOnly && !isStricterOrEqual(key, rules[key], parsed.data[key])) {
+    throw new GuardrailError(
+      "forbidden",
+      `Agents can only make rules stricter. Changing ${name} from ${JSON.stringify(rules[key])} to ${JSON.stringify(parsed.data[key])} would loosen it, so ask the user to change it themselves on the Rules page (http://localhost:3000/rules).`
     );
   }
   return saveRules(parsed.data);
@@ -147,6 +163,8 @@ export const LogEntrySchema = z.object({
   price_today: z.number().nullable(),
   recurring_price: z.number().nullable(),
   billing_period: z.string().nullable(),
+  /** ISO currency of the prices; absent on entries written before currencies were tracked (USD). */
+  currency: z.string().nullable().optional(),
   top_reason: z.string().nullable(),
   latency_ms: z.number().nullable(),
   model: z.string().nullable(),

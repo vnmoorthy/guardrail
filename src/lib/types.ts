@@ -7,8 +7,19 @@ const evidenced = <T extends z.ZodTypeAny>(value: T) =>
     quote: z.string().nullable(),
   });
 
+/**
+ * Quote of a list item. The model sometimes returns null for one item; that
+ * must not fail the whole check, so it becomes "" (no evidence).
+ */
+const itemQuote = z
+  .string()
+  .nullish()
+  .transform((q) => q ?? "");
+
 export const BillingPeriod = z.enum([
   "one_time",
+  "weekly",
+  "biweekly",
   "monthly",
   "quarterly",
   "semiannual",
@@ -29,9 +40,19 @@ export type CancelMethod = z.infer<typeof CancelMethod>;
 
 /** Structured terms extracted from a checkout/pricing page by the LLM. */
 export const ExtractionSchema = z.object({
+  /** ISO 4217 code of the prices on the page ("USD", "EUR"); null if the page doesn't say. */
+  currency: z
+    .string()
+    .trim()
+    .toUpperCase()
+    .regex(/^[A-Z]{3}$/)
+    .nullable()
+    .optional()
+    .catch(null),
   price_today: evidenced(z.number()),
   recurring_price: evidenced(z.number()),
-  billing_period: evidenced(BillingPeriod),
+  /** Unknown periods ("every 4 weeks", "daily") fall back to "other" rather than failing the check. */
+  billing_period: evidenced(BillingPeriod.catch("other")),
   /** Plain-language description of the trial and when it converts, e.g. "7-day free trial, then $9.99/month". */
   trial_converts_on_or_after: evidenced(z.string()),
   /** Length of the free trial in days, if any. */
@@ -40,24 +61,24 @@ export const ExtractionSchema = z.object({
   commitment_months: evidenced(z.number().int()),
   /** Early termination / cancellation fee: a number (USD) or text like "50% of remaining dues". */
   early_termination_fee: evidenced(z.union([z.number(), z.string()])),
-  cancel_method: evidenced(CancelMethod),
+  cancel_method: evidenced(CancelMethod.catch("other")),
   auto_renew: evidenced(z.boolean()),
   pre_ticked_addons: z.array(
     z.object({
       name: z.string(),
       price_impact: z.string().nullable(),
-      quote: z.string(),
+      quote: itemQuote,
     })
   ),
   added_fees: z.array(
     z.object({
       name: z.string(),
       amount: z.number().nullable(),
-      quote: z.string(),
+      quote: itemQuote,
     })
   ),
   other_catches: z.array(
-    z.object({ name: z.string(), quote: z.string() })
+    z.object({ name: z.string(), quote: itemQuote })
   ),
 });
 export type Extraction = z.infer<typeof ExtractionSchema>;
@@ -90,6 +111,8 @@ export type CheckSource = z.infer<typeof CheckSource>;
 
 /** Money owed, derived deterministically from the extraction (never by the LLM). */
 export type CostSummary = {
+  /** ISO currency code of every amount below. */
+  currency: string;
   due_today: number | null;
   recurring: number | null;
   billing_period: BillingPeriod | null;

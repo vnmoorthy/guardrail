@@ -5,9 +5,9 @@
   "description": "Guardrail — your money rules, enforced on any AI agent",
   "scripts": {
     "predev": "node -e \"require('fs').rmSync('.next',{recursive:true,force:true})\"",
-    "dev": "next dev",
+    "dev": "next dev -H 127.0.0.1",
     "build": "next build",
-    "start": "next start",
+    "start": "next start -H 127.0.0.1",
     "demo": "tsx scripts/demo.ts",
     "mcp": "tsx mcp/server.ts",
     "typecheck": "tsc --noEmit",

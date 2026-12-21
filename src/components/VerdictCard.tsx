@@ -173,15 +173,15 @@ export function VerdictCard({
         ) : null}
 
         <dl className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-          <Stat label="Due today" value={money(c.due_today)} />
+          <Stat label="Due today" value={money(c.due_today, c.currency)} />
           <Stat
             label="Recurring"
-            value={c.recurring === null ? "None" : `${money(c.recurring)}${perPeriod(c.billing_period)}`}
+            value={c.recurring === null ? "None" : `${money(c.recurring, c.currency)}${perPeriod(c.billing_period)}`}
             sub={c.recurring === null && c.billing_period === "one_time" ? "One-time purchase" : undefined}
           />
           <Stat
             label="First-year total"
-            value={money(c.first_year_total)}
+            value={money(c.first_year_total, c.currency)}
             sub={c.first_year_total === null ? undefined : "Estimate at the listed price"}
           />
         </dl>

@@ -55,7 +55,11 @@ try {
   await new Promise(r => setTimeout(r, 1000));
 
   // Options page (opened automatically on install)
-  let opts = ctx.pages().find(p => p.url().includes("options.html"));
+  let opts;
+  for (let i = 0; i < 20 && !opts; i++) {
+    opts = ctx.pages().find(p => p.url().includes("options.html"));
+    if (!opts) await new Promise(r => setTimeout(r, 500));
+  }
   ok("options page auto-opened on install", !!opts);
   if (!opts) { opts = await ctx.newPage(); await opts.goto(`chrome-extension://${id}/options.html`); }
   const errors = [];

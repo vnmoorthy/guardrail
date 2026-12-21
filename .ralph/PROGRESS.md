@@ -118,3 +118,25 @@ No key leakage: `.env.local` and `data/` are ignored and absent from history; he
 Side effects of this review: about 30 test entries were added to the local, gitignored activity log (including `shop.example.com` and `nytimes.com`); rules were written back to their defaults. Clear the log before the demo.
 
 Suggested order for the builder (65 minutes to the 4:45 PM freeze): F19 → F20 → F21 → F22 → F24 → F23 → F25 → F30 → F28 → the rest.
+
+## 2026-12-20 16:05 PST — Iteration 3: review 2 findings (F19–F32)
+
+Done:
+- F19: prompt treats the page as untrusted data inside `<page>` tags; `src/lib/injection.ts` detects AI-directed text with fixed patterns and, failing that, uses the model's own flag. Either one adds an ASK reason and rules out ALLOW. The review's exact text now returns BLOCK (24 months, $400 fee) live.
+- F20: `dev`/`start` bind to 127.0.0.1; `assertLocalHost` checks the Host header on every route except `/api/health`; `GUARDRAIL_ALLOWED_HOSTS` adds names. `X-Forwarded-Host` is no longer trusted.
+- F21/F22/F23/F24/F26: today's charge counts toward the limit; weekly and biweekly periods, unknown periods become "other"; no double counting of trials or fees in a quoted total; text fee wording; currency code with ASK and no dollar comparison.
+- F25: query and hash are stripped before logging (server) and before sending (extension, which also caps the length).
+- F27: a price needs a quote containing that amount, otherwise ASK.
+- F28: MCP `update_rule` can only make rules stricter. Rule changes are not written to the activity log.
+- F29: four broad URL patterns dropped; README and options page explain Chrome's "all websites" warning, which remains.
+- F31/F32: DEMO.md and README corrected (model category wording is the orchestrator's).
+- New bug found and fixed: a null quote on one list item failed the whole check (502 in 2 of 5 ADT runs).
+
+Verified: typecheck, 160 unit tests, build; `npm run demo` 3/3; `npm run mcp:smoke` (now also checks that loosening is refused). Live: LAN address refuses the connection, rebound Host gets 403; the review's F19, F21, F22 and F26 texts plus reconstructed equivalents for F23; ADT chip 5 runs with identical block/ask reasons and costs (3 more after the last prompt edit); the three live URLs 3 times each; DEMO §2 rule flips. Extension e2e 20/20 in headless Chromium (its options-page check was a race and now polls). Web card and activity page viewed in headless Chromium with a euro page, no console errors.
+
+Known limits:
+- Live adt.com by URL is always BLOCK, but the 36-month reason was missing in 1 of 3 runs. The saved chip is steady.
+- First-year total for an up-front equipment purchase counts 11 monthly charges after today; it could be 12.
+- AI-directed text in phrasings that both the patterns and the model miss can still get through.
+
+Left for a person: F30 (extension in a real Chrome window), and clearing the activity log before the demo (DEMO.md Step 0); it holds test entries from this iteration too. Rules are at their defaults.

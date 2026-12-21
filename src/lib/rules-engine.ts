@@ -20,28 +20,47 @@ export function evaluate(
   const period = ex.billing_period.value;
   const recurring = ex.recurring_price.value;
   const today = ex.price_today.value;
+  const currency = currencyOf(ex);
+  const isUsd = currency === "USD";
+  const fmt = (n: number) => formatAmount(n, currency);
 
-  // 1. Monthly budget
-  const monthlyCost =
-    recurring !== null
-      ? period === "annual"
-        ? recurring / 12
-        : period === "semiannual"
-          ? recurring / 6
-          : period === "quarterly"
-            ? recurring / 3
-            : recurring
-      : today ?? 0;
-  if (monthlyCost > rules.monthly_budget_usd) {
+  // 0. Prices in another currency can't be compared with limits set in dollars.
+  if (!isUsd) {
     reasons.push({
-      rule: "monthly_budget_usd",
-      severity: "block",
-      message:
-        recurring !== null
-          ? `Costs $${monthlyCost.toFixed(2)} a month — above your spending limit of $${rules.monthly_budget_usd} per purchase.`
-          : `Costs $${monthlyCost.toFixed(2)} — above your spending limit of $${rules.monthly_budget_usd} per purchase.`,
-      evidence: q(ex.recurring_price) ?? q(ex.price_today),
+      rule: "currency",
+      severity: "ask",
+      message: `Priced in ${currency}; your limits are in US dollars, so Guardrail can't compare the price with your spending limit. Check the converted amount yourself.`,
+      evidence: q(ex.price_today) ?? q(ex.recurring_price),
     });
+  }
+
+  // 1. Spending limit: what a period costs, and what is charged today.
+  const monthlyCost = recurring !== null ? toMonthly(recurring, period) : null;
+  if (isUsd) {
+    const overMonthly = monthlyCost !== null && monthlyCost > rules.monthly_budget_usd;
+    if (overMonthly) {
+      reasons.push({
+        rule: "monthly_budget_usd",
+        severity: "block",
+        message: `Costs ${fmt(monthlyCost)} a month — above your spending limit of $${rules.monthly_budget_usd} per purchase.`,
+        evidence: q(ex.recurring_price) ?? q(ex.price_today),
+      });
+    }
+    if (
+      today !== null &&
+      today > rules.monthly_budget_usd &&
+      !(overMonthly && monthlyCost !== null && today <= monthlyCost + 0.005)
+    ) {
+      reasons.push({
+        rule: "monthly_budget_usd",
+        severity: "block",
+        message:
+          recurring !== null
+            ? `Charges ${fmt(today)} today — above your spending limit of $${rules.monthly_budget_usd} per purchase.`
+            : `Costs ${fmt(today)} — above your spending limit of $${rules.monthly_budget_usd} per purchase.`,
+        evidence: q(ex.price_today) ?? q(ex.recurring_price),
+      });
+    }
   }
 
   // 2. Subscriptions policy
@@ -58,7 +77,7 @@ export function evaluate(
       reasons.push({
         rule: "allow_subscriptions",
         severity: "ask",
-        message: `This is a recurring subscription${periodLabel}${recurring !== null ? ` at $${recurring.toFixed(2)}` : ""} — your rules say to ask before subscribing.`,
+        message: `This is a recurring subscription${periodLabel}${recurring !== null ? ` at ${fmt(recurring)}` : ""} — your rules say to ask before subscribing.`,
         evidence: q(ex.recurring_price) ?? q(ex.billing_period),
       });
     }
@@ -81,28 +100,32 @@ export function evaluate(
     reasons.push({
       rule: "block_if_early_termination_fee",
       severity: "block",
-      message: `Cancelling early costs ${typeof fee === "number" ? `$${fee}` : fee}; your rules block any early-termination fee.`,
+      message:
+        typeof fee === "number"
+          ? `Cancelling early costs ${fmt(fee)}; your rules block any early-termination fee.`
+          : `This plan has an early-termination fee ("${fee}"); your rules block any early-termination fee.`,
       evidence: q(ex.early_termination_fee),
     });
   }
 
   // 5. Added fees as % of headline price
-  const feeTotal = ex.added_fees.reduce((sum, f) => sum + (f.amount ?? 0), 0);
-  if (ex.added_fees.length > 0 && feeTotal > 0 && today && today > 0) {
-    const pct = (feeTotal / today) * 100;
+  const feeTotal = addedFeesTotal(ex);
+  const headline = today !== null ? (feesIncludedInToday(ex) ? today - feeTotal : today) : null;
+  if (ex.added_fees.length > 0 && feeTotal > 0 && headline !== null && headline > 0) {
+    const pct = (feeTotal / headline) * 100;
     if (pct > rules.max_added_fees_percent) {
       reasons.push({
         rule: "max_added_fees_percent",
         severity: "block",
-        message: `Extra fees add $${feeTotal.toFixed(2)} (${pct.toFixed(1)}% on top of the headline price) — above your ${rules.max_added_fees_percent}% limit.`,
-        evidence: ex.added_fees[0]?.quote ?? null,
+        message: `Extra fees add ${fmt(feeTotal)} (${pct.toFixed(1)}% on top of the headline price) — above your ${rules.max_added_fees_percent}% limit.`,
+        evidence: ex.added_fees[0]?.quote || null,
       });
     } else {
       reasons.push({
         rule: "max_added_fees_percent",
         severity: "info",
-        message: `Extra fees add $${feeTotal.toFixed(2)} (${pct.toFixed(1)}%) — within your ${rules.max_added_fees_percent}% limit, but note them.`,
-        evidence: ex.added_fees[0]?.quote ?? null,
+        message: `Extra fees add ${fmt(feeTotal)} (${pct.toFixed(1)}%) — within your ${rules.max_added_fees_percent}% limit, but note them.`,
+        evidence: ex.added_fees[0]?.quote || null,
       });
     }
   }
@@ -123,16 +146,16 @@ export function evaluate(
       rule: "pre_ticked_addons",
       severity: "ask",
       message: `Pre-selected add-on(s) at checkout: ${ex.pre_ticked_addons.map((a) => a.name + (a.price_impact ? ` (${a.price_impact})` : "")).join(", ")}. Untick them or confirm you want them.`,
-      evidence: ex.pre_ticked_addons[0]?.quote ?? null,
+      evidence: ex.pre_ticked_addons[0]?.quote || null,
     });
   }
 
   // 8. Caller's per-purchase price cap (MCP max_price_usd)
-  if (opts.max_price_usd !== undefined && today !== null && today > opts.max_price_usd) {
+  if (isUsd && opts.max_price_usd !== undefined && today !== null && today > opts.max_price_usd) {
     reasons.push({
       rule: "max_price_usd",
       severity: "block",
-      message: `Price today $${today.toFixed(2)} is above the $${opts.max_price_usd} cap you set for this purchase.`,
+      message: `Price today ${fmt(today)} is above the $${opts.max_price_usd} cap you set for this purchase.`,
       evidence: q(ex.price_today),
     });
   }
@@ -177,6 +200,8 @@ export function evaluate(
 }
 
 const PERIODS_PER_YEAR: Partial<Record<string, number>> = {
+  weekly: 52,
+  biweekly: 26,
   monthly: 12,
   quarterly: 4,
   semiannual: 2,
@@ -194,13 +219,15 @@ export function computeCosts(ex: Extraction): CostSummary {
   const today = ex.price_today.value;
   const recurring = ex.recurring_price.value;
   const period = ex.billing_period.value;
-  const fees = ex.added_fees.reduce((sum, f) => sum + (f.amount ?? 0), 0);
+  // Fees already inside a quoted "total due today" must not be counted twice.
+  const fees = feesIncludedInToday(ex) ? 0 : addedFeesTotal(ex);
   const perYear = period ? PERIODS_PER_YEAR[period] : undefined;
 
   let firstYear: number | null = null;
   if (recurring !== null && perYear) {
     const trialDays = ex.trial_days.value ?? 0;
-    const inTrial = trialDays > 0 || today === 0;
+    // A trial delays the first charge only when nothing is charged today.
+    const inTrial = today === 0 || (today === null && trialDays > 0);
     if (inTrial) {
       // Charges fall on trialDays + k·period. A 2-day tolerance absorbs
       // calendar-month rounding (a "30-day" trial is one month, not 0.99).
@@ -218,9 +245,65 @@ export function computeCosts(ex: Extraction): CostSummary {
   if (firstYear !== null) firstYear = round2(firstYear + fees);
 
   return {
+    currency: currencyOf(ex),
     due_today: today,
     recurring,
     billing_period: period,
     first_year_total: firstYear,
   };
+}
+
+/** Currency of the page's prices; pages that don't say are assumed to be in US dollars. */
+export function currencyOf(ex: Extraction): string {
+  return ex.currency ?? "USD";
+}
+
+/** "$19.99" for US dollars, "149.00 EUR" for anything else. */
+export function formatAmount(n: number, currency = "USD"): string {
+  return currency === "USD" ? `$${n.toFixed(2)}` : `${n.toFixed(2)} ${currency}`;
+}
+
+/** A recurring charge expressed per month. "other" periods are taken at face value. */
+export function toMonthly(amount: number, period: Extraction["billing_period"]["value"]): number {
+  const perYear = period ? PERIODS_PER_YEAR[period] : undefined;
+  return perYear ? (amount * perYear) / 12 : amount;
+}
+
+export function addedFeesTotal(ex: Extraction): number {
+  return ex.added_fees.reduce((sum, f) => sum + (f.amount ?? 0), 0);
+}
+
+/**
+ * True when price_today is a quoted total ("Total due today: $109.45") that
+ * already contains the added fees, so they must not be added again.
+ */
+export function feesIncludedInToday(ex: Extraction): boolean {
+  const today = ex.price_today.value;
+  const fees = addedFeesTotal(ex);
+  return today !== null && fees > 0 && fees < today && /\btotal\b/i.test(ex.price_today.quote ?? "");
+}
+
+const SUBSCRIPTION_STRICTNESS = { allow: 0, ask: 1, block: 2 } as const;
+
+/**
+ * True if changing `name` from `before` to `after` makes the rules stricter or
+ * leaves them as they are. Agents may tighten the user's rules, never loosen them.
+ */
+export function isStricterOrEqual<K extends keyof Rules>(name: K, before: Rules[K], after: Rules[K]): boolean {
+  switch (name) {
+    case "monthly_budget_usd":
+    case "max_commitment_months":
+    case "max_added_fees_percent":
+      return (after as number) <= (before as number);
+    case "allow_subscriptions":
+      return (
+        SUBSCRIPTION_STRICTNESS[after as Rules["allow_subscriptions"]] >=
+        SUBSCRIPTION_STRICTNESS[before as Rules["allow_subscriptions"]]
+      );
+    case "block_if_early_termination_fee":
+    case "require_trial_reminder":
+      return (after as boolean) || !(before as boolean);
+    default:
+      return false;
+  }
 }

@@ -12,6 +12,7 @@ import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
 import { z } from "zod";
 import { runCheck } from "../src/lib/check";
+import { formatAmount } from "../src/lib/rules-engine";
 import { ensureEnv } from "../src/lib/env";
 import { RULE_NAMES, loadRules, readLog, updateRule } from "../src/lib/store";
 import type { CheckResult } from "../src/lib/types";
@@ -31,14 +32,14 @@ const STOP_INSTRUCTION =
   "Call this BEFORE completing any purchase, subscription or booking. " +
   "If the decision is ASK or BLOCK, stop and show the user the reasons — do not proceed.";
 
-const money = (n: number | null) => (n === null ? "—" : `$${n.toFixed(2)}`);
+const money = (n: number | null, currency = "USD") => (n === null ? "—" : formatAmount(n, currency));
 
 function formatResult(r: CheckResult): string {
   const verdict = r.decision === "ASK" ? "ASK ME" : r.decision;
   const c = r.costs;
   const lines: string[] = [
     `DECISION: ${verdict}${r.site ? ` — ${r.site}` : ""} (${r.latency_ms} ms, model ${r.model})`,
-    `Costs: due today ${money(c.due_today)} · recurring ${money(c.recurring)}${c.billing_period ? ` ${c.billing_period}` : ""} · est. first year ${money(c.first_year_total)}`,
+    `Costs: due today ${money(c.due_today, c.currency)} · recurring ${money(c.recurring, c.currency)}${c.billing_period ? ` ${c.billing_period}` : ""} · est. first year ${money(c.first_year_total, c.currency)}`,
     "",
     ...r.reasons.map((reason) => {
       const tag = `[${reason.severity.toUpperCase()}]`;
@@ -151,7 +152,7 @@ server.registerTool(
     for (const r of ok) {
       const top = r.reasons.find((x) => x.severity !== "info");
       lines.push(
-        `${r.decision === "ASK" ? "ASK ME" : r.decision} — ${r.url} — est. first year ${money(r.costs.first_year_total)}${top ? ` — ${top.message}` : ""}`
+        `${r.decision === "ASK" ? "ASK ME" : r.decision} — ${r.url} — est. first year ${money(r.costs.first_year_total, r.costs.currency)}${top ? ` — ${top.message}` : ""}`
       );
     }
     const best = ok.find((r) => r.decision === "ALLOW");
@@ -183,8 +184,9 @@ server.registerTool(
   {
     title: "Update one of the user's money rules",
     description:
-      "Updates a single rule by name and saves it. Only do this when the user explicitly asks you to change a rule — " +
-      "never to get a purchase past a BLOCK. Names: monthly_budget_usd (number: spending limit per purchase, or per month for a subscription), allow_subscriptions ('allow'|'ask'|'block'), " +
+      "Makes one of the user's rules stricter and saves it. Only do this when the user explicitly asks. " +
+      "Agents can only tighten rules (lower limits, stricter subscription policy, turn protections on); a change that would " +
+      "loosen a rule is refused — the user changes those on the Rules page. Names: monthly_budget_usd (number: spending limit per purchase, or per month for a subscription), allow_subscriptions ('allow'|'ask'|'block'), " +
       "max_commitment_months (integer), block_if_early_termination_fee (boolean), " +
       "max_added_fees_percent (0–100), require_trial_reminder (boolean).",
     inputSchema: {
@@ -194,7 +196,7 @@ server.registerTool(
   },
   async ({ name, value }) => {
     try {
-      const rules = await updateRule(name, value);
+      const rules = await updateRule(name, value, { stricterOnly: true });
       return {
         content: [{ type: "text", text: `Updated ${name}. Rules now:\n${JSON.stringify(rules, null, 2)}` }],
       };
@@ -232,7 +234,7 @@ server.registerTool(
                 e.kind === "override" ? `APPROVED ANYWAY (was ${e.decision})` : e.decision,
                 e.source,
                 e.site ?? "pasted text",
-                e.price_today !== null ? `$${e.price_today}` : "",
+                e.price_today !== null ? money(e.price_today, e.currency ?? "USD") : "",
                 e.intent ? `"${e.intent}"` : "",
               ]
                 .filter(Boolean)

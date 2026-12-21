@@ -28,6 +28,7 @@ export function describeIssues(
  * JSON, which forces a CORS preflight that a foreign site cannot pass.
  */
 export function assertTrustedRequest(request: Request, opts: { json?: boolean } = {}): void {
+  assertLocalHost(request);
   const origin = request.headers.get("origin");
   if (origin && origin !== "null" && !origin.startsWith("chrome-extension://")) {
     let originHost = "";
@@ -36,7 +37,7 @@ export function assertTrustedRequest(request: Request, opts: { json?: boolean } 
     } catch {
       /* malformed Origin: refused below */
     }
-    const host = request.headers.get("x-forwarded-host") ?? request.headers.get("host");
+    const host = request.headers.get("host");
     if (!originHost || originHost !== host) {
       throw new GuardrailError(
         "forbidden",
@@ -51,5 +52,42 @@ export function assertTrustedRequest(request: Request, opts: { json?: boolean } 
     if (!/^application\/json\b/i.test(type.trim())) {
       throw new GuardrailError("bad_input", "Send the request body as JSON (content-type: application/json).");
     }
+  }
+}
+
+const LOCAL_HOSTNAMES = new Set(["localhost", "127.0.0.1", "[::1]"]);
+
+/** Hostname of a Host header value, lower-cased, without the port ("[::1]:3000" → "[::1]"). */
+export function hostnameOf(hostHeader: string): string {
+  const h = hostHeader.trim().toLowerCase();
+  if (h.startsWith("[")) {
+    const end = h.indexOf("]");
+    return end === -1 ? h : h.slice(0, end + 1);
+  }
+  return h.split(":")[0] ?? "";
+}
+
+/** Extra hostnames the server may be reached at (GUARDRAIL_ALLOWED_HOSTS, comma-separated). */
+function allowedHostnames(): Set<string> {
+  const extra = (process.env.GUARDRAIL_ALLOWED_HOSTS ?? "")
+    .split(",")
+    .map((h) => hostnameOf(h))
+    .filter(Boolean);
+  return new Set([...LOCAL_HOSTNAMES, ...extra]);
+}
+
+/**
+ * Guardrail is a personal, local server: refuse any request whose Host header
+ * isn't this machine. This stops DNS-rebinding pages (a hostile name that
+ * resolves to 127.0.0.1 sends its own Host) and, together with binding to
+ * 127.0.0.1, other devices on the same network.
+ */
+export function assertLocalHost(request: Request): void {
+  const host = request.headers.get("host");
+  if (!host || !allowedHostnames().has(hostnameOf(host))) {
+    throw new GuardrailError(
+      "forbidden",
+      "Guardrail only answers requests addressed to this computer (localhost). To use another address, add it to GUARDRAIL_ALLOWED_HOSTS."
+    );
   }
 }
