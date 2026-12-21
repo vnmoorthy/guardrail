@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { DECISION_LABEL, modelName, money, perPeriod, seconds } from "@/lib/format";
 import type { MonthTotal } from "@/lib/controls";
+import { COMPARE_MODEL, comparisonFor, formatUsd } from "@/lib/pricing";
 import type { LogEntry } from "@/lib/store";
 import type { Decision } from "@/lib/types";
 import { comingUp, entryPrice, isUndecided, periodOf, undecidedFirst, type ComingUp } from "./activity-utils";
@@ -71,6 +72,32 @@ function ComingUpCard({ items }: { items: ComingUp[] }) {
       </ul>
       <p className="mt-1 text-xs text-subtle">
         Counted from the day you marked “I bought this”. A free trial or a different start date moves it.
+      </p>
+    </section>
+  );
+}
+
+/** Model cost of the logged checks, from list prices. Only entries with a recorded cost count. */
+function AiCostCard({ entries }: { entries: LogEntry[] }) {
+  const priced = entries.filter((e) => e.kind === "check" && e.cost);
+  if (priced.length === 0) return null;
+  const fw = priced.reduce((t, e) => t + (e.cost?.usd ?? 0), 0);
+  // Recomputed from stored token counts: older entries saved an Opus figure under their own label.
+  const claude = priced.reduce((t, e) => t + (e.cost ? comparisonFor(e.cost).usd : 0), 0);
+  const label = COMPARE_MODEL.label;
+  const checks = entries.filter((e) => e.kind === "check").length;
+  return (
+    <section aria-labelledby="ai-cost-title" className="card mb-3 px-4 py-3.5">
+      <h2 id="ai-cost-title" className="text-xs font-medium text-muted">
+        AI cost of these checks
+      </h2>
+      <p className="num mt-1 font-mono text-2xl font-bold tracking-tight">{formatUsd(fw)} on Fireworks</p>
+      <p className="num mt-0.5 font-mono text-sm text-muted">
+        about {formatUsd(claude)} for the same tokens on {label}
+      </p>
+      <p className="mt-1 text-xs text-subtle">
+        Counts {priced.length} of {checks} {checks === 1 ? "check" : "checks"}: the ones with a recorded cost. List
+        prices, not an invoice.
       </p>
     </section>
   );
@@ -384,6 +411,7 @@ export function ActivityLog() {
   return (
     <div className="mt-8">
       {entries && entries.length > 0 && month ? <MonthCard month={month} /> : null}
+      {entries && entries.length > 0 ? <AiCostCard entries={entries} /> : null}
       <ComingUpCard items={upcoming} />
       {entries && entries.length > 0 ? (
         <dl className="mb-8 grid grid-cols-2 gap-3 lg:grid-cols-4" aria-label="Summary">

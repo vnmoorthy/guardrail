@@ -1,3 +1,4 @@
+import type { CheckCost } from "./pricing";
 import { BAD_URL_MESSAGE, normaliseUrlInput } from "./url-input";
 import { z } from "zod";
 
@@ -230,6 +231,8 @@ export type CheckResult = {
   /** Time spent in the LLM call alone. */
   llm_latency_ms: number;
   model: string;
+  /** Model cost of this check from list prices; null when a model's price is unknown (optional for older servers). */
+  cost?: CheckCost | null;
   url?: string;
   site?: string;
   intent?: string;

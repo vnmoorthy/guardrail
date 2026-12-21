@@ -5,6 +5,7 @@ import { fetchPage, htmlToReadableText, trimForLlm } from "./extract";
 import { normaliseExtraction, quoteShowsAmount, verifyEvidence } from "./evidence";
 import { AI_TEXT_CATCH, findInstructionsToAi } from "./injection";
 import { extractTerms } from "./llm";
+import { costOfCalls, type BilledCall } from "./pricing";
 import { computeCosts, evaluate, exitTerms, planRows } from "./rules-engine";
 import { appendLog, loadRules } from "./store";
 import type {
@@ -112,6 +113,13 @@ async function runCheckInner(
 
   let analysed: Analysis | undefined;
   let fromAgent = false;
+  // Every billed model call in this check, including a first pass that was discarded.
+  const billed: BilledCall[] = [];
+  const analyse = async (text: string, r: CheckRequest) => {
+    const a = await analyseText(text, r);
+    billed.push(...a.calls);
+    return a;
+  };
   if (source === "mcp" && req.url) {
     try {
       analysed = await analyse(await fetchText(req.url), req);
@@ -162,6 +170,7 @@ async function runCheckInner(
     console.error("Guardrail: could not apply spending controls");
   }
   const latency_ms = Date.now() - start;
+  const cost = costOfCalls(billed);
   const site = fromAgent ? AGENT_TEXT_LABEL : hostOf(finalUrl);
   const url = fromAgent ? undefined : finalUrl;
 
@@ -187,6 +196,7 @@ async function runCheckInner(
         latency_ms,
         model,
         override_of: null,
+        cost,
       });
       id = entry.id;
     } catch (err) {
@@ -204,6 +214,7 @@ async function runCheckInner(
     latency_ms,
     llm_latency_ms: llmMs,
     model,
+    cost,
     url,
     site,
     intent: req.intent,
@@ -221,15 +232,19 @@ type Analysis = {
   model: string;
   llmMs: number;
   trimmed: boolean;
+  calls: BilledCall[];
 };
 
 /** LLM extraction + rules + evidence check for one page text. */
-async function analyse(pageText: string, req: CheckRequest): Promise<Analysis> {
+async function analyseText(pageText: string, req: CheckRequest): Promise<Analysis> {
   const { text, trimmed } = trimForLlm(pageText);
   const llm = await extractTerms(text, req.intent);
   const rules = await loadRules();
   const checked = applyEvidenceCheck(normaliseExtraction(llm.extraction, pageText), pageText, rules, req.max_price_usd);
-  return { ...checked, model: llm.model, llmMs: llm.latency_ms, trimmed };
+  return { ...checked, model: llm.model, llmMs: llm.latency_ms, trimmed,
+    // No usage list (an older or stubbed extractor): unknown, so no cost is shown.
+    calls: llm.calls ?? [{ model: "unknown", input_tokens: 0, cached_tokens: 0, output_tokens: 0 }],
+  };
 }
 
 /** Rules built from list items, whose quote the model may leave out. */
