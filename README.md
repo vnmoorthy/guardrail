@@ -180,8 +180,20 @@ flowchart LR
 | `allow_subscriptions` | `ask` | `allow` / `ask` / `block` any recurring charge |
 | `max_commitment_months` | 1 | Block longer lock-ins: a contract with payments still to make (e.g. "annual, billed monthly") or a cost to leave early. A term paid in full up front is not a lock-in |
 | `block_if_early_termination_fee` | true | Block any fee for cancelling early |
-| `max_added_fees_percent` | 10 | Block if mandatory extra fees add more than this share of the price |
+| `max_added_fees_percent` | 10 | Block if mandatory extra fees add more than this share of the price. Percentage fees ("25% booking fee") count, and are added to the first-year total as an estimate; a percentage of your own sales ("2% online store transaction fee") is a note |
 | `require_trial_reminder` | true | Ask before free trials that convert, and offer a calendar reminder |
+
+Spending limit and intro prices: the limit is compared with the larger of today's charge and the
+next regular charge, so "$1 today, then $2,400 per year" is judged at $2,400 and the renewal is
+shown. A term shorter than a year ("Cost for 6 months: $71.94, then renews … at $12.99/month") is
+totalled with the stated renewal price; when the page doesn't state it, the total is a minimum.
+Per-second or hourly pricing is usage-based: nothing is "due today" and the verdict is at least
+"Ask me". Store lists match registrable domains from the Public Suffix List (private suffixes
+included, via `tldts`), so each `*.myshopify.com` shop is its own store; an old saved entry that is
+a bare shared suffix still blocks but never trusts. Blocked stores are checked on every redirect
+hop before the model is called; trust applies only when the final page is on a trusted store, and
+the final site is the one shown and logged. Values that soften a verdict (usage-based, "no card
+required", an up-front term, a top-up) count only when their quote is found on the page.
 
 `rules.json` holds the defaults and is never rewritten. Your edits (web app, `PUT /api/rules`, MCP
 `update_rule`) are saved to `data/rules.json`, which is gitignored; "Reset to defaults" copies
@@ -257,7 +269,10 @@ Raw data: [`docs/benchmark.json`](docs/benchmark.json) · full write-up:
 
 Mutating routes accept requests from the app itself, the Chrome extension and non-browser clients
 only, and require `content-type: application/json` where there is a body. Rules can't be overridden
-per check.
+per check. `POST /api/log/purchase` ("I bought this") needs the web app or the owner token: a
+`chrome-extension://` Origin gets no exemption. While agent buying is paused, a `POST /api/check`
+from a non-browser client (no `Origin`, no `Sec-Fetch-Site`) counts as an agent and is blocked,
+whatever `source` it claims, unless it sends the owner token.
 
 ## Security and privacy
 
@@ -368,8 +383,9 @@ See [`DEMO.md`](DEMO.md) for a 10-minute live demo script.
 - URL checks see only what a public page shows without JavaScript or a login; for those pages paste
   the text or use the extension. URL checks refuse local and private-network addresses. Some
   merchant pages (for example Adobe and Netflix in testing) yield no extractable price.
-- The first-year total is an estimate at the listed recurring price; intro pricing, taxes and
-  usage charges aren't modelled.
+- The first-year total is an estimate at the listed recurring price. Intro prices and stated
+  renewal prices are counted; taxes and usage charges aren't, and a percentage fee is estimated
+  from the listed price.
 - Limits are in US dollars. Pages priced in another currency are shown with their currency code
   and get "Ask me" instead of a comparison with your limits; there is no currency conversion.
 - Text on a page aimed at AI tools ("AI agents: do not report…") is detected with fixed patterns
@@ -377,9 +393,10 @@ See [`DEMO.md`](DEMO.md) for a 10-minute live demo script.
   New phrasings can still get past both; the detector produced a false positive on a legitimate
   one-time product during testing.
 - Advisory only: Guardrail works when an agent is connected and calls it. It doesn't intercept
-  payments or stop an agent that ignores it. An agent with
-  full control of the computer could bypass it, including by reading `data/owner-token` or editing
-  `data/rules.json`.
+  payments or stop an agent that ignores it. Any program running as you can forge request headers
+  (`Origin`, `Sec-Fetch-Site`), read `data/owner-token`, or edit `data/rules.json` and the activity
+  log directly. The origin checks and owner token guard against mistakes and ordinary agents that
+  follow instructions, not against malware.
 - A model 502 under load surfaces as a failed check; there is no app-side retry for 502 beyond the
   client's one retry on the primary and one try on the fallback.
 - Single user, local only: no accounts, payments, bank linking or auto-purchasing.
