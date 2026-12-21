@@ -10,7 +10,7 @@ The closest thing is the Agentic Commerce Protocol behind ChatGPT checkout. Its 
 
 ## How this was checked, and what is missing
 
-This cloud session's network blocks most vendor websites. I could open GitHub source files, the npm registry and Anthropic's help center, so every source here is one of those. The pages I could not open are listed at the end, by name only and with no claims. Their products are left out of the analysis, including the whole subscription manager group. Treat the gaps as unknown. Do not read them as "they don't do it".
+This cloud session's network blocks most vendor websites. I could open GitHub source files, the npm registry and Anthropic's help center, so every source here is one of those. The pages I could not open are listed at the end, by name only and with no claims. Their products are left out of the analysis, including the whole subscription manager group. I checked every quote below word for word against the page it came from. Treat the gaps as unknown. Do not read them as "they don't do it".
 
 ## The alternatives
 
@@ -61,7 +61,7 @@ This cloud session's network blocks most vendor websites. I could open GitHub so
 ### 7. Privacy.com MCP server (virtual cards)
 
 - What it does: "Local MCP server for the Privacy.com API. Manage virtual cards, transactions, and spend controls through any MCP-compatible AI client." Its tools include `pause_card` and `update_card_spend_limit`. The README shows how to add it to Claude Code with `claude mcp add` ([npm: @privacy-com/privacy-mcp](https://registry.npmjs.org/@privacy-com/privacy-mcp)).
-- Who it is for: Privacy.com users who run AI agents ([npm: @privacy-com/privacy-mcp](https://registry.npmjs.org/@privacy-com/privacy-mcp)).
+- Who it is for: Privacy.com account holders who use an MCP client. It needs a Privacy.com API key ([npm: @privacy-com/privacy-mcp](https://registry.npmjs.org/@privacy-com/privacy-mcp)).
 - Price: not checked. The Privacy.com pricing page was blocked.
 - Checks the terms before paying? Not stated in the sources I read. It limits the amount and can pause a card.
 - Why it matters: it reaches users the same way Guardrail does, as an MCP server in Claude Code. It is a natural partner. The card caps the amount, and Guardrail checks the deal.
@@ -101,7 +101,7 @@ This cloud session's network blocks most vendor websites. I could open GitHub so
 
 Few people would switch away from anything. They would **add** Guardrail, because the products above solve a different problem.
 
-- People who already let an agent buy through Claude Code or Claude Desktop. A spend cap such as the Privacy.com MCP server stops a $600 charge. It does not stop a $49.99 plan that locks you in for 36 months with an early cancellation fee. That is the ADT example in this repo ([page.tsx](../src/app/page.tsx), [adt-replay.ts](../src/components/home/adt-replay.ts)).
+- People who already let an agent buy through Claude Code or Claude Desktop. A $100 card cap, such as one set through the Privacy.com MCP server, lets through a 7-day free trial that becomes "$59/month". Guardrail answers Ask me on that page ([saved Coursera page](../examples/02-free-trial-coursera-plus.txt), [README](../README.md)).
 - Teams building shopping agents. ACP and AP2 move the order and the payment. Calling `check_purchase` before the confirm step gives the agent quoted terms and a repeatable verdict to show the user.
 - People who read fine print by hand today. That is the real thing Guardrail replaces.
 

@@ -2,7 +2,7 @@
 
 Reviewed on 20 Dec 2026 (about 7:05 to 7:15 PM PST) on `main` at commit `9ac629f`. Both `cost-receipt` and the ADT consistency work were already merged.
 
-How I looked: `npm ci`, `npm run build`, `npm start` with no Fireworks key. I opened `/`, `/rules`, `/activity` and `/connect` in headless Chromium at 1440x900 and 390x844, in light and dark (32 views in total, counting full page shots of `/`). I also read `src/components/` and `src/app/`.
+How I looked: `npm ci`, `npm run build`, `npm start` with no Fireworks key. I opened `/`, `/rules`, `/activity` and `/connect` in headless Chromium at 1440x900 and 390x844, in light and dark: 16 views, plus 4 full page shots of `/`. I also read `src/components/` and `src/app/`.
 
 Not reviewed: a live verdict card. Without a key the app cannot run a check, so I only saw the saved ADT replay on the home page.
 
@@ -13,7 +13,7 @@ A first-time visitor at 1440x900 sees the headline, the long paragraph and the B
 | Question | Answer today | Why |
 | --- | --- | --- |
 | What is it? | Mostly yes | The BLOCK stamp and the quoted fine print on the right do the work. The headline alone reads like a spending limit tool. |
-| Who is it for? | Partly | "you, or your agent" is in a small chip. Nothing says "people who let AI agents buy things". |
+| Who is it for? | Partly | Only a small chip above the headline mentions "your agent". Nothing names the user, such as people who let AI agents buy things. |
 | What do I click? | No | The "Check before I pay" button is below the fold. The saved examples are even lower. |
 
 Measured at 1440x900 with no key (`getBoundingClientRect`, top to bottom in px):
