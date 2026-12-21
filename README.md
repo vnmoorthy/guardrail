@@ -216,7 +216,7 @@ required", an up-front term, a top-up) count only when their quote is found on t
 
 ## Benchmark
 
-Measured with `npx tsx scripts/bench.ts` on 2026-12-21, 00:04:38 – 00:04:58 UTC: 3 saved examples ×
+Measured with `npx tsx scripts/bench.ts` on 2026-12-21, 01:49:54 – 01:50:15 UTC: 3 saved examples ×
 10 sequential runs each on an Apple M3 (8 cores, 8 GB RAM, macOS 27.3.0, Node v24.14.1), model
 `accounts/fireworks/routers/glm-5p3-flash-ultrafast` (`temperature: 0`, `reasoning_effort: low`).
 Total end-to-end latency in ms (LLM extraction → output clean-up → evidence verification → injection
@@ -224,15 +224,15 @@ scan → rules → activity log, on saved example text with no network fetch):
 
 | Example | Expected | Matched | p50 | p95 | min | max | mean |
 |---|---|---|---|---|---|---|---|
-| 01 — Annual contract (ADT monitoring) | BLOCK | 10/10 | 651 | 943 | 596 | 943 | 683 |
-| 02 — Free trial (Coursera Plus) | ASK | 10/10 | 734 | 802 | 713 | 802 | 747 |
-| 03 — One-time purchase (PragProg ebook) | ALLOW | 10/10 | 475 | 531 | 459 | 531 | 484 |
-| **Overall (30 runs)** | | **30/30** | **651** | **802** | **459** | **943** | **638** |
+| 01 — Annual contract (ADT monitoring) | BLOCK | 10/10 | 668 | 1042 | 656 | 1042 | 734 |
+| 02 — Free trial (Coursera Plus) | ASK | 10/10 | 748 | 772 | 708 | 772 | 747 |
+| 03 — One-time purchase (PragProg ebook) | ALLOW | 10/10 | 601 | 975 | 585 | 975 | 637 |
+| **Overall (30 runs)** | | **30/30** | **673** | **975** | **585** | **1042** | **706** |
 
 All 30 runs matched the expected decision, with no errors, all answered by the primary model.
-LLM call latency accounts for almost all of the total (overall p50 649 ms, p95 801 ms, min 448 ms,
-max 866 ms); everything else took 1–14 ms on 27 of 30 runs, and 32 ms, 59 ms and 77 ms on the other
-three.
+LLM call latency accounts for almost all of the total (overall p50 671 ms, p95 971 ms, min 583 ms,
+max 1041 ms); everything else took 1–9 ms on 25 of 30 runs, and 17–93 ms on the other five.
+Details: [`docs/BENCHMARK.md`](docs/BENCHMARK.md).
 
 An earlier run at 23:48 UTC on 2026-12-20 matched 28/30: two ADT runs failed strict validation
 because the model returned a `null` quote inside `other_catches`. Output clean-up

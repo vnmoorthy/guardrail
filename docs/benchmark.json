@@ -1,7 +1,7 @@
 {
   "meta": {
-    "started_at": "2026-12-21T01:33:33.435Z",
-    "finished_at": "2026-12-21T01:33:54.642Z",
+    "started_at": "2026-12-21T01:49:54.344Z",
+    "finished_at": "2026-12-21T01:50:15.743Z",
     "model": "accounts/fireworks/routers/glm-5p3-flash-ultrafast",
     "runs_per_example": 10,
     "sequential": true,
@@ -25,19 +25,19 @@
     "matched_expected": 30,
     "total_latency_ms": {
       "n": 30,
-      "min": 576,
-      "p50": 689,
-      "p95": 913,
-      "max": 957,
-      "mean": 699
+      "min": 585,
+      "p50": 673,
+      "p95": 975,
+      "max": 1042,
+      "mean": 706
     },
     "llm_latency_ms": {
       "n": 30,
-      "min": 575,
-      "p50": 686,
-      "p95": 810,
-      "max": 955,
-      "mean": 690
+      "min": 583,
+      "p50": 671,
+      "p95": 971,
+      "max": 1041,
+      "mean": 697
     }
   },
   "per_example": [
@@ -54,19 +54,19 @@
       },
       "total_latency_ms": {
         "n": 10,
-        "min": 653,
-        "p50": 688,
-        "p95": 913,
-        "max": 913,
-        "mean": 716
+        "min": 656,
+        "p50": 668,
+        "p95": 1042,
+        "max": 1042,
+        "mean": 734
       },
       "llm_latency_ms": {
         "n": 10,
-        "min": 652,
-        "p50": 684,
-        "p95": 810,
-        "max": 810,
-        "mean": 699
+        "min": 654,
+        "p50": 665,
+        "p95": 1041,
+        "max": 1041,
+        "mean": 718
       }
     },
     {
@@ -82,19 +82,19 @@
       },
       "total_latency_ms": {
         "n": 10,
-        "min": 699,
-        "p50": 742,
-        "p95": 794,
-        "max": 794,
-        "mean": 746
+        "min": 708,
+        "p50": 748,
+        "p95": 772,
+        "max": 772,
+        "mean": 747
       },
       "llm_latency_ms": {
         "n": 10,
-        "min": 697,
-        "p50": 737,
-        "p95": 788,
-        "max": 788,
-        "mean": 739
+        "min": 706,
+        "p50": 745,
+        "p95": 763,
+        "max": 763,
+        "mean": 738
       }
     },
     {
@@ -110,19 +110,19 @@
       },
       "total_latency_ms": {
         "n": 10,
-        "min": 576,
-        "p50": 597,
-        "p95": 957,
-        "max": 957,
-        "mean": 635
+        "min": 585,
+        "p50": 601,
+        "p95": 975,
+        "max": 975,
+        "mean": 637
       },
       "llm_latency_ms": {
         "n": 10,
-        "min": 575,
-        "p50": 593,
-        "p95": 955,
-        "max": 955,
-        "mean": 631
+        "min": 583,
+        "p50": 599,
+        "p95": 971,
+        "max": 971,
+        "mean": 635
       }
     }
   ],
@@ -133,8 +133,8 @@
       "expected": "BLOCK",
       "decision": "BLOCK",
       "matched": true,
-      "total_latency_ms": 762,
-      "llm_latency_ms": 718,
+      "total_latency_ms": 862,
+      "llm_latency_ms": 769,
       "model": "accounts/fireworks/routers/glm-5p3-flash-ultrafast",
       "text_trimmed": false,
       "error": null
@@ -145,8 +145,8 @@
       "expected": "BLOCK",
       "decision": "BLOCK",
       "matched": true,
-      "total_latency_ms": 686,
-      "llm_latency_ms": 682,
+      "total_latency_ms": 688,
+      "llm_latency_ms": 685,
       "model": "accounts/fireworks/routers/glm-5p3-flash-ultrafast",
       "text_trimmed": false,
       "error": null
@@ -157,8 +157,8 @@
       "expected": "BLOCK",
       "decision": "BLOCK",
       "matched": true,
-      "total_latency_ms": 653,
-      "llm_latency_ms": 652,
+      "total_latency_ms": 668,
+      "llm_latency_ms": 665,
       "model": "accounts/fireworks/routers/glm-5p3-flash-ultrafast",
       "text_trimmed": false,
       "error": null
@@ -169,8 +169,8 @@
       "expected": "BLOCK",
       "decision": "BLOCK",
       "matched": true,
-      "total_latency_ms": 654,
-      "llm_latency_ms": 653,
+      "total_latency_ms": 1042,
+      "llm_latency_ms": 1041,
       "model": "accounts/fireworks/routers/glm-5p3-flash-ultrafast",
       "text_trimmed": false,
       "error": null
@@ -181,8 +181,8 @@
       "expected": "BLOCK",
       "decision": "BLOCK",
       "matched": true,
-      "total_latency_ms": 688,
-      "llm_latency_ms": 686,
+      "total_latency_ms": 656,
+      "llm_latency_ms": 654,
       "model": "accounts/fireworks/routers/glm-5p3-flash-ultrafast",
       "text_trimmed": false,
       "error": null
@@ -193,8 +193,8 @@
       "expected": "BLOCK",
       "decision": "BLOCK",
       "matched": true,
-      "total_latency_ms": 913,
-      "llm_latency_ms": 810,
+      "total_latency_ms": 673,
+      "llm_latency_ms": 671,
       "model": "accounts/fireworks/routers/glm-5p3-flash-ultrafast",
       "text_trimmed": false,
       "error": null
@@ -205,8 +205,8 @@
       "expected": "BLOCK",
       "decision": "BLOCK",
       "matched": true,
-      "total_latency_ms": 746,
-      "llm_latency_ms": 742,
+      "total_latency_ms": 659,
+      "llm_latency_ms": 658,
       "model": "accounts/fireworks/routers/glm-5p3-flash-ultrafast",
       "text_trimmed": false,
       "error": null
@@ -217,8 +217,8 @@
       "expected": "BLOCK",
       "decision": "BLOCK",
       "matched": true,
-      "total_latency_ms": 659,
-      "llm_latency_ms": 656,
+      "total_latency_ms": 663,
+      "llm_latency_ms": 659,
       "model": "accounts/fireworks/routers/glm-5p3-flash-ultrafast",
       "text_trimmed": false,
       "error": null
@@ -229,8 +229,8 @@
       "expected": "BLOCK",
       "decision": "BLOCK",
       "matched": true,
-      "total_latency_ms": 708,
-      "llm_latency_ms": 705,
+      "total_latency_ms": 762,
+      "llm_latency_ms": 711,
       "model": "accounts/fireworks/routers/glm-5p3-flash-ultrafast",
       "text_trimmed": false,
       "error": null
@@ -241,8 +241,8 @@
       "expected": "BLOCK",
       "decision": "BLOCK",
       "matched": true,
-      "total_latency_ms": 689,
-      "llm_latency_ms": 684,
+      "total_latency_ms": 666,
+      "llm_latency_ms": 664,
       "model": "accounts/fireworks/routers/glm-5p3-flash-ultrafast",
       "text_trimmed": false,
       "error": null
@@ -253,8 +253,8 @@
       "expected": "ASK",
       "decision": "ASK",
       "matched": true,
-      "total_latency_ms": 742,
-      "llm_latency_ms": 737,
+      "total_latency_ms": 772,
+      "llm_latency_ms": 763,
       "model": "accounts/fireworks/routers/glm-5p3-flash-ultrafast",
       "text_trimmed": false,
       "error": null
@@ -265,7 +265,7 @@
       "expected": "ASK",
       "decision": "ASK",
       "matched": true,
-      "total_latency_ms": 768,
+      "total_latency_ms": 754,
       "llm_latency_ms": 745,
       "model": "accounts/fireworks/routers/glm-5p3-flash-ultrafast",
       "text_trimmed": false,
@@ -277,8 +277,8 @@
       "expected": "ASK",
       "decision": "ASK",
       "matched": true,
-      "total_latency_ms": 790,
-      "llm_latency_ms": 788,
+      "total_latency_ms": 708,
+      "llm_latency_ms": 706,
       "model": "accounts/fireworks/routers/glm-5p3-flash-ultrafast",
       "text_trimmed": false,
       "error": null
@@ -289,8 +289,8 @@
       "expected": "ASK",
       "decision": "ASK",
       "matched": true,
-      "total_latency_ms": 738,
-      "llm_latency_ms": 735,
+      "total_latency_ms": 769,
+      "llm_latency_ms": 749,
       "model": "accounts/fireworks/routers/glm-5p3-flash-ultrafast",
       "text_trimmed": false,
       "error": null
@@ -301,8 +301,8 @@
       "expected": "ASK",
       "decision": "ASK",
       "matched": true,
-      "total_latency_ms": 753,
-      "llm_latency_ms": 751,
+      "total_latency_ms": 758,
+      "llm_latency_ms": 754,
       "model": "accounts/fireworks/routers/glm-5p3-flash-ultrafast",
       "text_trimmed": false,
       "error": null
@@ -313,8 +313,8 @@
       "expected": "ASK",
       "decision": "ASK",
       "matched": true,
-      "total_latency_ms": 758,
-      "llm_latency_ms": 756,
+      "total_latency_ms": 748,
+      "llm_latency_ms": 745,
       "model": "accounts/fireworks/routers/glm-5p3-flash-ultrafast",
       "text_trimmed": false,
       "error": null
@@ -325,8 +325,8 @@
       "expected": "ASK",
       "decision": "ASK",
       "matched": true,
-      "total_latency_ms": 706,
-      "llm_latency_ms": 702,
+      "total_latency_ms": 768,
+      "llm_latency_ms": 751,
       "model": "accounts/fireworks/routers/glm-5p3-flash-ultrafast",
       "text_trimmed": false,
       "error": null
@@ -337,8 +337,8 @@
       "expected": "ASK",
       "decision": "ASK",
       "matched": true,
-      "total_latency_ms": 794,
-      "llm_latency_ms": 778,
+      "total_latency_ms": 745,
+      "llm_latency_ms": 724,
       "model": "accounts/fireworks/routers/glm-5p3-flash-ultrafast",
       "text_trimmed": false,
       "error": null
@@ -349,8 +349,8 @@
       "expected": "ASK",
       "decision": "ASK",
       "matched": true,
-      "total_latency_ms": 707,
-      "llm_latency_ms": 705,
+      "total_latency_ms": 732,
+      "llm_latency_ms": 730,
       "model": "accounts/fireworks/routers/glm-5p3-flash-ultrafast",
       "text_trimmed": false,
       "error": null
@@ -361,8 +361,8 @@
       "expected": "ASK",
       "decision": "ASK",
       "matched": true,
-      "total_latency_ms": 699,
-      "llm_latency_ms": 697,
+      "total_latency_ms": 718,
+      "llm_latency_ms": 717,
       "model": "accounts/fireworks/routers/glm-5p3-flash-ultrafast",
       "text_trimmed": false,
       "error": null
@@ -373,8 +373,8 @@
       "expected": "ALLOW",
       "decision": "ALLOW",
       "matched": true,
-      "total_latency_ms": 637,
-      "llm_latency_ms": 616,
+      "total_latency_ms": 615,
+      "llm_latency_ms": 611,
       "model": "accounts/fireworks/routers/glm-5p3-flash-ultrafast",
       "text_trimmed": false,
       "error": null
@@ -385,74 +385,14 @@
       "expected": "ALLOW",
       "decision": "ALLOW",
       "matched": true,
-      "total_latency_ms": 595,
-      "llm_latency_ms": 592,
+      "total_latency_ms": 585,
+      "llm_latency_ms": 583,
       "model": "accounts/fireworks/routers/glm-5p3-flash-ultrafast",
       "text_trimmed": false,
       "error": null
     },
     {
       "run": 3,
-      "example": "03-one-time-purchase-pragprog",
-      "expected": "ALLOW",
-      "decision": "ALLOW",
-      "matched": true,
-      "total_latency_ms": 606,
-      "llm_latency_ms": 603,
-      "model": "accounts/fireworks/routers/glm-5p3-flash-ultrafast",
-      "text_trimmed": false,
-      "error": null
-    },
-    {
-      "run": 4,
-      "example": "03-one-time-purchase-pragprog",
-      "expected": "ALLOW",
-      "decision": "ALLOW",
-      "matched": true,
-      "total_latency_ms": 597,
-      "llm_latency_ms": 593,
-      "model": "accounts/fireworks/routers/glm-5p3-flash-ultrafast",
-      "text_trimmed": false,
-      "error": null
-    },
-    {
-      "run": 5,
-      "example": "03-one-time-purchase-pragprog",
-      "expected": "ALLOW",
-      "decision": "ALLOW",
-      "matched": true,
-      "total_latency_ms": 598,
-      "llm_latency_ms": 595,
-      "model": "accounts/fireworks/routers/glm-5p3-flash-ultrafast",
-      "text_trimmed": false,
-      "error": null
-    },
-    {
-      "run": 6,
-      "example": "03-one-time-purchase-pragprog",
-      "expected": "ALLOW",
-      "decision": "ALLOW",
-      "matched": true,
-      "total_latency_ms": 576,
-      "llm_latency_ms": 575,
-      "model": "accounts/fireworks/routers/glm-5p3-flash-ultrafast",
-      "text_trimmed": false,
-      "error": null
-    },
-    {
-      "run": 7,
-      "example": "03-one-time-purchase-pragprog",
-      "expected": "ALLOW",
-      "decision": "ALLOW",
-      "matched": true,
-      "total_latency_ms": 591,
-      "llm_latency_ms": 589,
-      "model": "accounts/fireworks/routers/glm-5p3-flash-ultrafast",
-      "text_trimmed": false,
-      "error": null
-    },
-    {
-      "run": 8,
       "example": "03-one-time-purchase-pragprog",
       "expected": "ALLOW",
       "decision": "ALLOW",
@@ -464,13 +404,73 @@
       "error": null
     },
     {
+      "run": 4,
+      "example": "03-one-time-purchase-pragprog",
+      "expected": "ALLOW",
+      "decision": "ALLOW",
+      "matched": true,
+      "total_latency_ms": 606,
+      "llm_latency_ms": 605,
+      "model": "accounts/fireworks/routers/glm-5p3-flash-ultrafast",
+      "text_trimmed": false,
+      "error": null
+    },
+    {
+      "run": 5,
+      "example": "03-one-time-purchase-pragprog",
+      "expected": "ALLOW",
+      "decision": "ALLOW",
+      "matched": true,
+      "total_latency_ms": 585,
+      "llm_latency_ms": 584,
+      "model": "accounts/fireworks/routers/glm-5p3-flash-ultrafast",
+      "text_trimmed": false,
+      "error": null
+    },
+    {
+      "run": 6,
+      "example": "03-one-time-purchase-pragprog",
+      "expected": "ALLOW",
+      "decision": "ALLOW",
+      "matched": true,
+      "total_latency_ms": 587,
+      "llm_latency_ms": 585,
+      "model": "accounts/fireworks/routers/glm-5p3-flash-ultrafast",
+      "text_trimmed": false,
+      "error": null
+    },
+    {
+      "run": 7,
+      "example": "03-one-time-purchase-pragprog",
+      "expected": "ALLOW",
+      "decision": "ALLOW",
+      "matched": true,
+      "total_latency_ms": 614,
+      "llm_latency_ms": 613,
+      "model": "accounts/fireworks/routers/glm-5p3-flash-ultrafast",
+      "text_trimmed": false,
+      "error": null
+    },
+    {
+      "run": 8,
+      "example": "03-one-time-purchase-pragprog",
+      "expected": "ALLOW",
+      "decision": "ALLOW",
+      "matched": true,
+      "total_latency_ms": 616,
+      "llm_latency_ms": 615,
+      "model": "accounts/fireworks/routers/glm-5p3-flash-ultrafast",
+      "text_trimmed": false,
+      "error": null
+    },
+    {
       "run": 9,
       "example": "03-one-time-purchase-pragprog",
       "expected": "ALLOW",
       "decision": "ALLOW",
       "matched": true,
-      "total_latency_ms": 957,
-      "llm_latency_ms": 955,
+      "total_latency_ms": 601,
+      "llm_latency_ms": 599,
       "model": "accounts/fireworks/routers/glm-5p3-flash-ultrafast",
       "text_trimmed": false,
       "error": null
@@ -481,8 +481,8 @@
       "expected": "ALLOW",
       "decision": "ALLOW",
       "matched": true,
-      "total_latency_ms": 610,
-      "llm_latency_ms": 608,
+      "total_latency_ms": 975,
+      "llm_latency_ms": 971,
       "model": "accounts/fireworks/routers/glm-5p3-flash-ultrafast",
       "text_trimmed": false,
       "error": null

@@ -1,12 +1,12 @@
 # Guardrail latency benchmark
 
-Raw data: [`docs/benchmark.json`](./benchmark.json) · Chart: [`docs/benchmark.png`](./benchmark.png) (drawn from the 00:04 UTC run; not regenerated for the run below)
+Raw data: [`docs/benchmark.json`](./benchmark.json) · Chart: [`docs/benchmark.png`](./benchmark.png) (drawn from the run below)
 
 ## Run details
 
 | | |
 |---|---|
-| Date/time (UTC) | 2026-12-21, 01:33:33 – 01:33:54 |
+| Date/time (UTC) | 2026-12-21, 01:49:54 – 01:50:15 |
 | Model | `accounts/fireworks/routers/glm-5p3-flash-ultrafast` (live Fireworks API, `temperature: 0`, `reasoning_effort: low`) |
 | Machine | Apple M3, 8 cores, 8 GB RAM, macOS (Darwin 27.3.0, arm64), Node v24.14.1 |
 | Method | 3 saved examples × N = 10 runs each, **sequential**, via `npx tsx scripts/bench.ts` |
@@ -18,16 +18,16 @@ Raw data: [`docs/benchmark.json`](./benchmark.json) · Chart: [`docs/benchmark.p
 
 | Example | Expected | Matched | p50 | p95 | min | max | mean |
 |---|---|---|---|---|---|---|---|
-| 01 — Annual contract (ADT monitoring) | BLOCK | 10/10 | 688 | 913 | 653 | 913 | 716 |
-| 02 — Free trial (Coursera Plus) | ASK | 10/10 | 742 | 794 | 699 | 794 | 746 |
-| 03 — One-time purchase (PragProg ebook) | ALLOW | 10/10 | 597 | 957 | 576 | 957 | 635 |
-| **Overall (30 runs)** | | **30/30** | **689** | **913** | **576** | **957** | **699** |
+| 01 — Annual contract (ADT monitoring) | BLOCK | 10/10 | 668 | 1042 | 656 | 1042 | 734 |
+| 02 — Free trial (Coursera Plus) | ASK | 10/10 | 748 | 772 | 708 | 772 | 747 |
+| 03 — One-time purchase (PragProg ebook) | ALLOW | 10/10 | 601 | 975 | 585 | 975 | 637 |
+| **Overall (30 runs)** | | **30/30** | **673** | **975** | **585** | **1042** | **706** |
 
-LLM call latency accounts for almost all of the total (overall p50 686 ms, p95 810 ms, min 575 ms, max 955 ms). Everything else (clean-up, evidence check, injection scan, rules, logging) took 1–5 ms on 25 of 30 runs, and 16, 21, 23, 44 and 103 ms on the other five.
+LLM call latency accounts for almost all of the total (overall p50 671 ms, p95 971 ms, min 583 ms, max 1041 ms). Everything else (clean-up, evidence check, injection scan, rules, logging) took 1–9 ms on 25 of 30 runs, and 17, 20, 21, 51 and 93 ms on the other five.
 
 ### What changed in this run
 
-This run follows the accuracy changes of 2026-12-21: the extractor now keeps words in document order, the examples were re-fetched (Coursera and PragProg; ADT refused automated access with HTTP 403, so its excerpt is the earlier fetch, trimmed), and the model now also returns a refund window, up to 4 plans, the up-front charge of prepaid terms, and usage/no-card flags. Overall p50 was 689 ms against 651 ms in the previous run, and p95 913 ms against 802 ms, still well under the 1.5 s target. That p50 is slightly above the earlier re-runs (581–651 ms); with N = 10 against a remote API, this run cannot separate a cost of the longer output from network variation.
+This run follows the correctness and security fixes of 2026-12-21 (lane 2): redirect hops checked against blocked stores, registrable domains from the Public Suffix List, renewing top-ups, percentage fees, intro and renewal prices, metered pricing, and softening values that need a verified quote. These are code-side checks; the model prompt did not change. Overall p50 was 673 ms against 689 ms in the previous run (01:33 UTC), and p95 975 ms against 913 ms. Each of the three p95 values is a single slow run (one in ten), so with N = 10 against a remote API this run can't separate any change from network variation. All are under the 1.5 s target.
 
 ## Decision consistency
 
