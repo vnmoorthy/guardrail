@@ -22,12 +22,12 @@ export function SiteNav() {
       >
         Skip to content
       </a>
-      <nav className="mx-auto flex h-14 max-w-6xl items-center gap-2 px-4 sm:px-6" aria-label="Main">
-        <Link href="/" className="mr-2 flex items-center gap-2 rounded-md font-semibold tracking-tight">
+      <nav className="mx-auto flex h-14 max-w-6xl items-center gap-2 px-4 max-[400px]:gap-1 max-[400px]:px-2 sm:px-6" aria-label="Main">
+        <Link href="/" className="mr-2 flex shrink-0 items-center gap-2 rounded-md max-[400px]:mr-0 font-semibold tracking-tight">
           <LogoMark className="h-6 w-6" />
           <span className="max-[400px]:sr-only">Guardrail</span>
         </Link>
-        <ul className="flex flex-1 items-center gap-0.5 overflow-x-auto">
+        <ul className="flex min-w-0 flex-1 items-center gap-0.5 overflow-x-auto">
           {LINKS.map((l) => {
             const active = l.href === "/" ? pathname === "/" : pathname.startsWith(l.href);
             return (
@@ -35,7 +35,7 @@ export function SiteNav() {
                 <Link
                   href={l.href}
                   aria-current={active ? "page" : undefined}
-                  className={`rounded-lg px-2.5 py-1.5 text-sm transition-colors sm:px-3 ${
+                  className={`whitespace-nowrap rounded-lg px-2.5 py-1.5 text-sm transition-colors max-[400px]:px-1.5 max-[400px]:text-[13px] sm:px-3 ${
                     active ? "bg-surface-2 font-medium text-fg" : "text-muted hover:text-fg"
                   }`}
                 >
