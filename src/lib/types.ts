@@ -117,6 +117,11 @@ export type CostSummary = {
   recurring: number | null;
   billing_period: BillingPeriod | null;
   first_year_total: number | null;
+  /**
+   * How first_year_total was added up, for display on hover/tap, e.g.
+   * "$599.00 today + 11 × $49.99". null when there is no total.
+   */
+  first_year_breakdown: string | null;
 };
 
 export type CheckResult = {

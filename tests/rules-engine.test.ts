@@ -160,23 +160,26 @@ describe("evaluate", () => {
 describe("computeCosts", () => {
   it("one-time purchase: first year = price today", () => {
     const c = computeCosts(extraction({ price_today: ev(29.99), billing_period: ev("one_time" as const) }));
-    expect(c).toEqual({ currency: "USD", due_today: 29.99, recurring: null, billing_period: "one_time", first_year_total: 29.99 });
+    expect(c).toEqual({ currency: "USD", due_today: 29.99, recurring: null, billing_period: "one_time", first_year_total: 29.99, first_year_breakdown: "$29.99" });
   });
 
   it("monthly plan paid today: 12 payments in the first year", () => {
     const c = computeCosts(extraction({ price_today: ev(22.99), recurring_price: ev(22.99), billing_period: ev("monthly" as const) }));
     expect(c.first_year_total).toBe(275.88);
+    expect(c.first_year_breakdown).toBe("12 × $22.99");
   });
 
   it("intro price today then the regular price", () => {
     const c = computeCosts(extraction({ price_today: ev(0.99), recurring_price: ev(14.95), billing_period: ev("monthly" as const) }));
     expect(c.first_year_total).toBe(Math.round((0.99 + 14.95 * 11) * 100) / 100);
+    expect(c.first_year_breakdown).toBe("$0.99 today + 11 × $14.95");
   });
 
   it("30-day free trial delays the first monthly charge", () => {
     const c = computeCosts(extraction({ price_today: ev(0), recurring_price: ev(10), billing_period: ev("monthly" as const), trial_days: ev(30) }));
     expect(c.due_today).toBe(0);
     expect(c.first_year_total).toBe(110);
+    expect(c.first_year_breakdown).toBe("11 × $10.00 after a 30-day free trial");
   });
 
   it("annual plan: one payment", () => {
@@ -187,10 +190,12 @@ describe("computeCosts", () => {
   it("adds known fees once", () => {
     const c = computeCosts(extraction({ price_today: ev(50), added_fees: [{ name: "Shipping", amount: 5, quote: "Shipping $5" }] }));
     expect(c.first_year_total).toBe(55);
+    expect(c.first_year_breakdown).toBe("$50.00 + $5.00 shipping");
   });
 
   it("returns nulls when no price was found", () => {
     expect(computeCosts(extraction()).first_year_total).toBeNull();
+    expect(computeCosts(extraction()).first_year_breakdown).toBeNull();
   });
 });
 

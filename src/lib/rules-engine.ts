@@ -223,7 +223,10 @@ export function computeCosts(ex: Extraction): CostSummary {
   const fees = feesIncludedInToday(ex) ? 0 : addedFeesTotal(ex);
   const perYear = period ? PERIODS_PER_YEAR[period] : undefined;
 
+  const currency = currencyOf(ex);
+  const fmt = (n: number) => formatAmount(n, currency);
   let firstYear: number | null = null;
+  const parts: string[] = [];
   if (recurring !== null && perYear) {
     const trialDays = ex.trial_days.value ?? 0;
     // A trial delays the first charge only when nothing is charged today.
@@ -235,22 +238,45 @@ export function computeCosts(ex: Extraction): CostSummary {
       const payments =
         trialDays >= 363 ? 0 : Math.floor((363 - trialDays) / periodDays) + 1;
       firstYear = (today ?? 0) + recurring * payments;
+      const after = trialDays > 0 ? ` after a ${trialDays}-day free trial` : "";
+      parts.push(payments > 0 ? `${payments} × ${fmt(recurring)}${after}` : `${fmt(0)} during the free trial`);
     } else {
       // Today's charge is the first period (possibly at an intro price).
       firstYear = (today ?? recurring) + recurring * (perYear - 1);
+      if (today === null || Math.abs(today - recurring) < 0.005) {
+        parts.push(`${perYear} × ${fmt(recurring)}`);
+      } else {
+        parts.push(`${fmt(today)} today`);
+        if (perYear > 1) parts.push(`${perYear - 1} × ${fmt(recurring)}`);
+      }
     }
   } else if (today !== null) {
     firstYear = today;
+    parts.push(fmt(today));
   }
-  if (firstYear !== null) firstYear = round2(firstYear + fees);
+  if (firstYear !== null) {
+    firstYear = round2(firstYear + fees);
+    if (fees > 0) {
+      const named = ex.added_fees.filter((f) => (f.amount ?? 0) > 0);
+      parts.push(
+        named.length === 1 ? `${fmt(fees)} ${named[0].name.trim().toLowerCase() || "fees"}` : `${fmt(fees)} fees`
+      );
+    }
+  }
 
   return {
-    currency: currencyOf(ex),
+    currency,
     due_today: today,
     recurring,
     billing_period: period,
     first_year_total: firstYear,
+    first_year_breakdown: firstYear !== null && parts.length > 0 ? parts.join(" + ") : null,
   };
+}
+
+/** "1 month", "36 months". */
+export function plural(n: number, unit: string): string {
+  return `${n} ${unit}${n === 1 ? "" : "s"}`;
 }
 
 /** Currency of the page's prices; pages that don't say are assumed to be in US dollars. */
