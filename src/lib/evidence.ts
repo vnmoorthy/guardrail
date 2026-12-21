@@ -309,6 +309,53 @@ function sentencesShowing(pageText: string, amount: number | null): string[] {
     .filter((t) => t && quoteShowsAmount(amount, t));
 }
 
+/** A price or discount that lasts N months: "save 15% on their first 12 months", "$5/mo for the first 6 months". */
+const DISCOUNT_PERIOD =
+  /\b(?:save|saving|savings|off|discount(?:ed)?|promo(?:tional)?|intro(?:ductory)?|special\s+(?:price|offer|rate)|first\s+\d+\s*(?:months?|mos?\.?))\b/i;
+/** Wording that makes a term binding: a discount next to it is still a commitment. */
+const OBLIGATION =
+  /\b(?:commit(?:ment|ted|s)?|contracts?|agreements?|minimum|required|requires?|must|lock(?:ed|s|-in)?|terminat(?:e|ion)|cancell?ation\s+(?:fee|charge|penalty)|early\s+cancell?ation|binding|obligat\w*|term\s+(?:of|plan))\b|\b\d+\s*-?\s*(?:mo\.?|mos\.?|months?)\s+(?:[a-z]+\s+){0,3}plans?\b/i;
+
+/** The sentence of the page holding the quote, with a little text on either side. */
+function quoteContext(quote: string, pageText: string, extra = 80): string | null {
+  const page = normaliseForMatch(pageText);
+  const q = normaliseForMatch(quote).replace(/^["'\s]+|["'\s.,;:]+$/g, "");
+  if (!q || q.includes("...") || q.includes("…")) return null;
+  const at = page.indexOf(q);
+  return at < 0 ? null : page.slice(Math.max(0, at - extra), at + q.length + extra);
+}
+
+/**
+ * A discount or price period is not a commitment: "save 15% on their first
+ * 12 months" read as a 12-month commitment is cleared, with a note. Any
+ * obligation wording in the quote, right beside it on the page, or in any
+ * page sentence naming the same number of months keeps the commitment, so a
+ * page can't hide a real lock-in behind discount words.
+ */
+export function fixDiscountPeriodCommitment(ex: Extraction, pageText?: string): Extraction {
+  const c = ex.commitment_months;
+  const quote = c.quote;
+  if (c.value === null || !quote || !DISCOUNT_PERIOD.test(quote) || OBLIGATION.test(quote)) return ex;
+  if (ex.early_termination_fee.value !== null) return ex;
+  if (pageText !== undefined) {
+    const ctx = quoteContext(quote, pageText);
+    if (ctx === null || hasPlaceholder(quote) || OBLIGATION.test(ctx)) return ex;
+    const n = new RegExp(`(?<![\\d.])${c.value}\\s*-?\\s*(?:mo\\b|mos\\b|months?\\b|month-)`, "i");
+    const sameTerm = pageText
+      .split(/(?<=[.!?])\s+|\n+/)
+      .some((t) => n.test(t) && OBLIGATION.test(t));
+    if (sameTerm) return ex;
+  }
+  return {
+    ...ex,
+    commitment_months: { value: null, quote: null },
+    other_catches: [
+      ...ex.other_catches,
+      { name: `A discount or price for ${c.value} months, not a commitment: ${quote}`, quote },
+    ],
+  };
+}
+
 /**
  * Make the extraction internally consistent before the rules run:
  * a one-time purchase has no recurring price (the model sometimes copies the
@@ -472,7 +519,7 @@ export function normaliseExtraction(ex: Extraction, pageText?: string): Extracti
       billing_period: { value: null, quote: null },
     };
   }
-  return fixPrepaidTerm(fixPerMonthBilledAnnually(out, pageText));
+  return fixPrepaidTerm(fixPerMonthBilledAnnually(fixDiscountPeriodCommitment(out, pageText), pageText));
 }
 
 /** "2% online store transaction fee" read as $2 becomes a 2% fee with no dollar amount. */
