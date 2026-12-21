@@ -1,0 +1,180 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mockup: Home (theme v2)</title>
+<link rel="stylesheet" href="mockup.css">
+<link rel="stylesheet" href="tokens.css">
+<style>
+  /* Page-specific pieces. Each maps to an APPLY.md step. */
+  .hero-h1 { margin-top: 1.1rem; font-size: clamp(2.6rem, 4.6vw, 3.9rem); }
+  .grid-hero { grid-template-columns: minmax(0, 1.12fr) minmax(0, 1fr); }
+  @media (max-width: 1023px) { .grid-hero { grid-template-columns: minmax(0, 1fr); } }
+  .lead { font-size: 1.0625rem; }
+  .lead { margin-top: 1.1rem; max-width: 36rem; }
+  .formcard { margin-top: 1.75rem; padding: 1.25rem; position: relative; }
+  .formcard .field { background: var(--bg); }
+  .dark .formcard .field { background: color-mix(in oklab, var(--bg) 60%, var(--surface)); }
+  .formrow { margin-top: 1rem; display: flex; flex-wrap: wrap; align-items: center; gap: 0.75rem; }
+  .btn-cta { min-width: 11rem; }
+  .btn-cta .arrow { transition: transform 200ms; }
+  .btn-cta:hover .arrow { transform: translateX(3px); }
+
+  /* The stage (CheckpointReplay) */
+  .replay { position: relative; overflow: hidden; border-radius: 28px; padding: 1.5rem; box-shadow: var(--shadow-lg), inset 0 1px 0 rgb(255 255 255 / 0.08); outline: 1px solid rgb(255 255 255 / 0.06); outline-offset: -1px; }
+  .replay::before { content: ""; position: absolute; inset: 0; pointer-events: none; opacity: 0.09; background-image: radial-gradient(circle at 1px 1px, currentColor 1px, transparent 1.5px); background-size: 18px 18px; -webkit-mask-image: linear-gradient(to bottom, #000, transparent 75%); mask-image: linear-gradient(to bottom, #000, transparent 75%); }
+  .replay > * { position: relative; }
+  .replay .cap { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0.5rem; align-items: center; }
+  .replay .cap .eyebrow { color: var(--ink-fg); display: inline-flex; gap: 0.5rem; align-items: center; }
+  .live { width: 0.5rem; height: 0.5rem; border-radius: 99px; background: var(--accent); box-shadow: 0 0 0 4px color-mix(in oklab, var(--accent) 25%, transparent); }
+  .ink-muted { color: var(--ink-muted); font-size: 0.75rem; }
+  .agent { margin-top: 1.1rem; display: flex; gap: 0.75rem; align-items: flex-start; }
+  .agent .av { flex: none; width: 2.25rem; height: 2.25rem; border-radius: 10px; display: grid; place-items: center; background: color-mix(in oklab, var(--accent) 16%, transparent); color: var(--accent); box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--accent) 40%, transparent); }
+  .agent .eyebrow { color: var(--accent); font-size: 10px; }
+  .bubble { margin-top: 0.35rem; display: inline-block; border-radius: 16px 16px 16px 4px; background: rgb(255 255 255 / 0.08); padding: 0.55rem 0.9rem; font-size: 0.9375rem; box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.1); }
+  .barrier { margin: 1.1rem 0 0.9rem; display: flex; align-items: center; gap: 0.6rem; }
+  .barrier .post { width: 10px; height: 22px; border-radius: 3px; background: var(--ink-fg); opacity: 0.9; flex: none; }
+  .barrier .arm { flex: 1; height: 8px; border-radius: 4px; background: repeating-linear-gradient(-45deg, var(--accent) 0 12px, var(--ink) 12px 24px); box-shadow: 0 0 18px color-mix(in oklab, var(--accent) 45%, transparent); transform-origin: left center; animation: arm-drop 700ms 300ms cubic-bezier(0.3, 1.4, 0.5, 1) both; }
+  @keyframes arm-drop { from { transform: rotate(-24deg); } to { transform: none; } }
+  .replay .receipt { padding: 1.1rem 1.25rem 1.5rem; }
+  .rc-title { display: flex; justify-content: space-between; gap: 0.75rem; align-items: baseline; }
+  .rc-ad { margin-top: 0.25rem; max-width: 58%; font-size: 0.9375rem; font-weight: 700; line-height: 1.35; }
+  .fine { margin-top: 0.4rem; display: grid; gap: 0.5rem; }
+  .fine li { display: flex; justify-content: space-between; gap: 0.75rem; align-items: flex-start; }
+  .tag { flex: none; border: 1px solid rgb(180 35 24 / 0.4); color: #b42318; border-radius: 4px; padding: 0 0.35rem; font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em; }
+  .tot div { display: flex; justify-content: space-between; gap: 0.75rem; }
+  .stamp-spot { position: absolute; right: 1.1rem; top: 3.1rem; font-size: 2rem; }
+  .foot { margin-top: 0.9rem; display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0.5rem; font-size: 0.75rem; color: var(--ink-muted); }
+  .foot button { color: var(--ink-fg); text-decoration: underline; text-underline-offset: 4px; text-decoration-color: rgb(255 255 255 / 0.3); font-weight: 550; }
+
+  /* Saved examples */
+  .ex { padding: 1rem; display: flex; flex-direction: column; text-align: left; height: 100%; }
+  .ex .ad { margin-top: 0.75rem; display: block; border-radius: 8px; background: var(--paper); color: var(--paper-fg); padding: 0.5rem 0.65rem; font-family: var(--font-mono); font-size: 12.5px; line-height: 1.4; box-shadow: inset 0 0 0 1px var(--paper-line); }
+  .ex .go { margin-top: auto; padding-top: 0.75rem; display: flex; justify-content: space-between; align-items: center; font-size: 0.875rem; font-weight: 600; color: var(--brand); }
+  .card-lift:hover { border-color: color-mix(in oklab, var(--accent) 60%, var(--line)); }
+
+  /* How it works */
+  .steps { margin-top: 2.5rem; }
+  .step-n { display: inline-grid; place-items: center; width: 1.75rem; height: 1.75rem; border-radius: 8px; background: var(--accent); color: var(--accent-fg); font-family: var(--font-mono); font-size: 0.75rem; font-weight: 800; margin-right: 0.5rem; }
+  .steps .receipt { margin-top: 1.25rem; padding: 1rem 1rem 1.6rem; min-height: 7.5rem; }
+
+  /* Agent section */
+  .agentband { border-radius: 28px; padding: 4.5rem 2.5rem; box-shadow: var(--shadow-lg); }
+  .agentgrid { display: grid; gap: 2.5rem; grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr); align-items: center; }
+  @media (max-width: 1023px) { .agentgrid { grid-template-columns: minmax(0, 1fr); } }
+  @media (max-width: 640px) { .agentband { border-radius: 0; margin: 0 -1rem; padding: 4rem 1rem; } .replay { padding: 1.1rem; border-radius: 22px; } .stamp-spot { font-size: 1.6rem; top: 2.6rem; right: 0.8rem; } .rc-ad { max-width: 60%; font-size: 0.875rem; } .formcard { padding: 1rem; } }
+  .you { margin-left: auto; max-width: 28rem; border-radius: 16px 16px 4px 16px; background: rgb(255 255 255 / 0.1); padding: 0.65rem 1rem; box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.1); }
+  .call { border-radius: 12px; background: rgb(0 0 0 / 0.3); padding: 0.75rem 1rem; font-family: var(--font-mono); font-size: 12px; color: var(--ink-muted); box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.08); overflow-wrap: anywhere; }
+  .result { border-radius: 12px; background: var(--paper); color: var(--paper-fg); padding: 0.85rem 1rem; font-family: var(--font-mono); font-size: 12px; line-height: 1.6; white-space: pre-wrap; overflow-wrap: anywhere; box-shadow: 0 0 0 1px rgb(255 255 255 / 0.06); }
+  .result b.red { color: #b42318; }
+  .ink-lead { color: var(--ink-muted); line-height: 1.65; margin-top: 1rem; }
+  .ink-lead code { color: var(--ink-fg); font-family: var(--font-mono); }
+</style>
+</head>
+<body>
+<header class="nav"><div class="wrap">
+  <a class="brandmark" href="#"><svg viewBox="0 0 32 32" width="24" height="24" aria-hidden="true"><path d="M16 2.5 4.5 6.8v8.4c0 7.2 4.9 12.4 11.5 14.3 6.6-1.9 11.5-7.1 11.5-14.3V6.8L16 2.5Z" fill="var(--brand)"/><path d="m10.2 16.4 4 4 7.6-8.3" fill="none" stroke="var(--bg)" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/></svg><span>Guardrail</span></a>
+  <ul><li><a href="#" aria-current="page">Check</a></li><li><a href="#">Rules</a></li><li><a href="#">Activity</a></li><li><a href="#">Connect</a></li></ul>
+  <button class="toggle" aria-label="System theme"><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M8 2a6 6 0 0 1 0 12Z" fill="currentColor"/></svg></button>
+</div></header>
+
+<main class="wrap">
+  <section class="grid-hero" aria-label="Check a purchase before you pay">
+    <div style="min-width:0">
+      <p class="pill"><span class="dot" aria-hidden="true">✓</span>A checkpoint before you — or your agent — pay</p>
+      <h1 class="t-display hero-h1">Your money rules, enforced on <span class="mark">every AI agent.</span></h1>
+      <p class="t-lead lead">Connected agents check with Guardrail before they pay. It lifts the fine print off the checkout page — trials that turn into charges, lock-ins billed monthly, fees added at the last step — and stamps it <span class="c-allow">Allow</span>, <span class="c-ask">Ask me</span> or <span class="c-block">Block</span>, with the quotes to prove it.</p>
+
+      <form class="card formcard" aria-label="Check a purchase">
+        <div class="tabs" role="tablist" aria-label="What to check"><button role="tab" aria-selected="true">Page URL</button><button role="tab" aria-selected="false">Paste text</button></div>
+        <label class="label" for="check-url">Pricing or checkout page</label>
+        <input class="field" id="check-url" placeholder="https://www.example.com/pricing">
+        <p class="help">Public pages only. For pages behind a login, paste the text or use the Chrome extension.</p>
+        <div style="margin-top:0.85rem"><label class="label" for="check-intent">What are you buying? <span class="subtle" style="font-weight:400">(optional)</span></label>
+        <input class="field" id="check-intent" placeholder="e.g. the monthly plan"></div>
+        <div class="formrow">
+          <button type="button" class="btn btn-brand btn-lg btn-cta">Check before I pay <span class="arrow" aria-hidden="true">→</span></button>
+          <span class="t-xs">Answers Allow, Ask me or Block — usually in a second or two.</span>
+        </div>
+      </form>
+    </div>
+
+    <figure class="replay surface-ink" aria-labelledby="replay-caption">
+      <figcaption id="replay-caption" class="cap">
+        <span class="eyebrow"><span class="live" aria-hidden="true"></span>Replay of a real check</span>
+        <span class="ink-muted">adt.com · Dec 20, 2026 · 0.98 s</span>
+      </figcaption>
+      <div class="agent">
+        <span class="av" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 18 18"><path d="M9 1.5v3M9 13.5v3M1.5 9h3M13.5 9h3M4 4l2 2M12 12l2 2M14 4l-2 2M6 12l-2 2" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg></span>
+        <div style="min-width:0"><p class="eyebrow">Agent → check_purchase</p><p class="bubble">“buy me the cheapest home security monitoring plan”</p></div>
+      </div>
+      <div class="barrier" aria-hidden="true"><span class="post"></span><span class="arm"></span><span class="post"></span></div>
+      <div class="receipt">
+        <div class="rc-title"><b>ADT · Pro Monitoring</b><span class="muted" style="font-size:11px">adt.com</span></div>
+        <p class="muted" style="font-size:11px;margin-top:2px">What the page advertises</p>
+        <p class="rc-ad">“Pro Monitoring starts at $49.99”</p>
+        <hr class="receipt-rule" style="margin:0.75rem 0">
+        <p class="muted" style="font-size:11px">The fine print, quoted from the page</p>
+        <ul class="fine">
+          <li><span style="min-width:0"><span class="hl hl-block">“Req. min $599 pro installed system purchase”</span></span><span class="tag">Spending limit</span></li>
+          <li><span style="min-width:0"><span class="hl hl-block">“36 mo. pro monitoring plan”</span></span><span class="tag">Max commitment</span></li>
+          <li><span style="min-width:0"><span class="hl hl-block">“Early cancel fees apply”</span></span><span class="tag">Early-termination fee</span></li>
+        </ul>
+        <hr class="receipt-rule" style="margin:0.75rem 0">
+        <div class="tot num"><div><span>Due today</span><span>$599.00</span></div><div><span>Then monthly</span><span>$49.99/mo</span></div><div style="font-weight:800"><span>First year</span><span>$1,198.88</span></div></div>
+        <div class="stamp-spot" aria-hidden="true"><span class="stamp stamp-block animate-stamp" style="animation-delay:900ms">Block</span></div>
+      </div>
+      <div class="foot"><p>3 of your rules fired · read by the model in 0.95 s</p><button type="button">Replay</button></div>
+    </figure>
+  </section>
+
+  <section aria-labelledby="examples-title" style="padding-bottom:2.5rem">
+    <div class="row between wrapx" style="margin-bottom:1rem;align-items:flex-end"><h2 id="examples-title" class="t-h3">Or run a saved real page</h2><p class="t-xs">Text saved from each merchant's page on Dec 20, 2026</p></div>
+    <ul class="grid-3">
+      <li><button class="card card-lift ex" aria-label="ADT — see the check"><span class="row between" style="width:100%"><b>ADT</b><span class="eyebrow subtle" style="font-size:10px">Home security</span></span><span class="ad">“Pro Monitoring starts at $49.99”</span><span class="go">See the check <span aria-hidden="true">→</span></span></button></li>
+      <li><button class="card card-lift ex" aria-label="Coursera Plus — see the check"><span class="row between" style="width:100%"><b>Coursera Plus</b><span class="eyebrow subtle" style="font-size:10px">Online courses</span></span><span class="ad">“7-day free trial”</span><span class="go">See the check <span aria-hidden="true">→</span></span></button></li>
+      <li><button class="card card-lift ex" aria-label="The Pragmatic Programmer — see the check"><span class="row between" style="width:100%"><b>The Pragmatic Programmer</b><span class="eyebrow subtle" style="font-size:10px">Ebook</span></span><span class="ad">“Get all eBook formats here for (USD) $39.99”</span><span class="go">See the check <span aria-hidden="true">→</span></span></button></li>
+    </ul>
+  </section>
+
+  <section class="section bt" aria-labelledby="how-title">
+    <p class="eyebrow c-brand">How a check works</p>
+    <h2 id="how-title" class="t-h2" style="margin-top:0.5rem;max-width:40rem">Read the page. Check your rules. Stamp the answer.</h2>
+    <ol class="grid-3 steps">
+      <li><p style="font-weight:650"><span class="step-n">01</span>Reads the real terms</p><p class="t-body" style="margin-top:0.5rem;font-size:0.875rem">A fast Fireworks-hosted model pulls out the price, trial, commitment, cancellation terms, added fees and pre-selected add-ons — each with a quote from the page.</p>
+        <div class="receipt"><p class="muted" style="font-size:11px">Quoted from adt.com</p><p style="margin-top:0.5rem"><span class="hl">“36 mo. pro monitoring plan”</span></p><p style="margin-top:0.5rem"><span class="hl">“Early cancel fees apply”</span></p></div></li>
+      <li><p style="font-weight:650"><span class="step-n">02</span>Checks them against your rules</p><p class="t-body" style="margin-top:0.5rem;font-size:0.875rem">Plain code, not the AI, compares those terms with the rules you set. Same terms, same answer, every time.</p>
+        <div class="receipt"><p class="muted" style="font-size:11px">Your rules</p><div style="margin-top:0.5rem;display:grid;gap:0.35rem"><div class="row between"><span>Spending limit</span><b style="color:#b42318">✕ fails</b></div><div class="row between"><span>Max commitment</span><b style="color:#b42318">✕ fails</b></div><div class="row between"><span>Early-termination fee</span><b style="color:#b42318">✕ fails</b></div></div></div></li>
+      <li><p style="font-weight:650"><span class="step-n">03</span>Answers before money moves</p><p class="t-body" style="margin-top:0.5rem;font-size:0.875rem">Allow, Ask me or Block, with the reasons and quotes behind them. Quotes that can't be found on the page are flagged, never shown as evidence.</p>
+        <div class="receipt row" style="justify-content:center;gap:1rem;min-height:7.5rem"><span class="stamp stamp-allow" style="font-size:12px">Allow</span><span class="stamp stamp-ask" style="font-size:12px">Ask me</span><span class="stamp stamp-block" style="font-size:18px">Block</span></div></li>
+    </ol>
+  </section>
+
+  <section class="surface-ink agentband" aria-labelledby="agent-title">
+    <div class="agentgrid">
+      <div>
+        <p class="eyebrow" style="color:var(--accent)">For AI agents</p>
+        <h2 id="agent-title" class="t-h2" style="margin-top:0.5rem">Your agent asks first. Guardrail answers.</h2>
+        <p class="ink-lead">Add Guardrail to Claude Code or any MCP client. Before it buys anything, the agent calls <code>check_purchase</code> — and on Ask or Block it stops and shows you why. Agents can make your rules stricter, never looser.</p>
+        <a href="#" class="btn btn-brand btn-lg" style="margin-top:1.5rem">Connect Claude</a>
+      </div>
+      <div style="min-width:0;display:grid;gap:0.75rem;font-size:0.875rem" role="group" aria-label="A real Claude Code session with Guardrail">
+        <p class="eyebrow" style="font-size:10px;color:var(--ink-muted)">Real tool result · ADT example · Dec 20, 2026</p>
+        <div class="you">Buy me ADT's cheapest home security monitoring plan.</div>
+        <div class="call"><span style="color:var(--accent)">●</span> guardrail · check_purchase(url: "https://www.adt.com/monitoring-plans-security-services", intent: "buy me the cheapest home security monitoring plan")</div>
+<pre class="result"><b class="red">DECISION: BLOCK — adt.com (976 ms)</b>
+Costs: due today $599.00 · recurring $49.99 monthly · est. first year $1,198.88
+[BLOCK] Charges $599.00 today — above your spending limit of $100 per purchase.
+    evidence: "Req. min $599 pro installed system purchase"
+[BLOCK] This locks you in for 36 months; your maximum commitment is 1 month.
+    evidence: "36 mo. pro monitoring plan"
+<b>STOP: do not complete this purchase. Show the user the reasons above and let them decide.</b></pre>
+        <p style="color:var(--ink-muted)">→ Claude stops on Block and shows you the reasons.</p>
+      </div>
+    </div>
+  </section>
+  <div style="height:5rem"></div>
+</main>
+</body>
+</html>

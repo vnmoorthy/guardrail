@@ -1,0 +1,224 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Your rules · Guardrail (theme v2 mockup)</title>
+<link rel="stylesheet" href="mockup.css">
+<link rel="stylesheet" href="tokens.css">
+<style>
+  .page { max-width: 72rem; margin: 0 auto; padding: 3rem 1.5rem 0; }
+  @media (max-width: 640px) { .page { padding: 2rem 1rem 0; } }
+  .page h1 { margin-top: 0.5rem; }
+  .intro { margin-top: 0.75rem; max-width: 42rem; }
+  .layout { margin-top: 2rem; display: grid; gap: 2rem; grid-template-columns: minmax(0, 1fr) 21rem; align-items: start; }
+  @media (max-width: 1023px) { .layout { grid-template-columns: minmax(0, 1fr); } }
+  .col { min-width: 0; display: grid; gap: 1.5rem; }
+
+  /* In plain words: the one ink stage on this page */
+  .plain { border-radius: 20px; padding: 1.75rem; box-shadow: var(--shadow-lg); border: 1px solid rgb(255 255 255 / 0.06); }
+  .plain .eyebrow { color: var(--ink-muted); }
+  .plain p { margin-top: 0.75rem; font-size: 1.25rem; line-height: 1.6; text-wrap: pretty; }
+  .plain .hl { --highlight: var(--accent); font-weight: 650; }
+  @media (max-width: 640px) { .plain { padding: 1.25rem; } .plain p { font-size: 1.0625rem; } }
+
+  /* Presets */
+  fieldset { border: 0; margin: 0; padding: 0; min-width: 0; }
+  legend { padding: 0; font-weight: 650; }
+  .presets { margin-top: 0.75rem; display: grid; gap: 0.5rem; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  @media (max-width: 640px) { .presets { grid-template-columns: minmax(0, 1fr); } }
+  .preset { text-align: left; padding: 0.875rem 1rem; border-radius: 14px; }
+  .preset .name { display: flex; justify-content: space-between; align-items: center; font-weight: 650; }
+  .preset .blurb { display: block; margin-top: 0.125rem; font-size: 0.875rem; color: var(--muted); }
+  .preset[aria-pressed="true"] { border-color: var(--fg); box-shadow: var(--card-hi), 0 0 0 3px var(--accent), var(--shadow); }
+  .sel { font-size: 0.6875rem; font-weight: 750; letter-spacing: 0.08em; text-transform: uppercase; background: var(--accent); color: var(--accent-fg); border-radius: 999px; padding: 0.125rem 0.5rem; }
+
+  /* Rule rows */
+  .rules { padding: 0 1.5rem; }
+  @media (max-width: 640px) { .rules { padding: 0 1rem; } }
+  .rrow { display: grid; grid-template-columns: minmax(0, 1fr) 16rem; gap: 2rem; padding: 1.5rem 0; align-items: start; }
+  .rrow + .rrow { border-top: 1px solid var(--line); }
+  .rrow.sw { grid-template-columns: minmax(0, 1fr) auto; }
+  @media (max-width: 640px) { .rrow { grid-template-columns: minmax(0, 1fr); gap: 0.75rem; } .rrow.sw { grid-template-columns: minmax(0, 1fr) auto; gap: 1rem; } }
+  .rrow .ttl { font-weight: 650; }
+  .rrow .desc { margin-top: 0.25rem; font-size: 0.875rem; line-height: 1.6; color: var(--muted); }
+  .inbox { position: relative; }
+  .inbox .pre { position: absolute; inset: 0 auto 0 0.75rem; display: flex; align-items: center; color: var(--muted); pointer-events: none; }
+  .inbox .suf { position: absolute; inset: 0 0.75rem 0 auto; display: flex; align-items: center; font-size: 0.875rem; color: var(--muted); pointer-events: none; }
+  .inbox .field { font-size: 1.125rem; font-weight: 650; height: 2.75rem; }
+  .inbox .field.has-pre { padding-left: 1.75rem; }
+  .inbox .field.has-suf { padding-right: 6rem; }
+  .ticks { margin-top: 0.5rem; display: flex; justify-content: space-between; font-size: 11px; color: var(--subtle); }
+
+  input[type="range"] { -webkit-appearance: none; appearance: none; display: block; width: 100%; margin: 0.875rem 0 0; height: 6px; border-radius: 999px;
+    background: linear-gradient(to right, var(--accent) 0 var(--p), var(--surface-2) var(--p) 100%);
+    box-shadow: inset 0 0 0 1px var(--line-strong); }
+  input[type="range"]::-webkit-slider-thumb { -webkit-appearance: none; width: 20px; height: 20px; border-radius: 50%; background: var(--surface); border: 2px solid var(--fg); box-shadow: 0 2px 6px rgb(0 0 0 / 0.25); }
+  input[type="range"]::-moz-range-thumb { width: 18px; height: 18px; border-radius: 50%; background: var(--surface); border: 2px solid var(--fg); }
+
+  /* Switch: lime when on, the knob carries the state for contrast */
+  .switch { position: relative; flex-shrink: 0; width: 46px; height: 26px; border-radius: 999px; background: var(--line-strong); box-shadow: inset 0 1px 2px rgb(0 0 0 / 0.18); margin-top: 0.125rem; }
+  .switch::after { content: ""; position: absolute; top: 3px; left: 3px; width: 20px; height: 20px; border-radius: 50%; background: #fff; box-shadow: 0 1px 3px rgb(0 0 0 / 0.35); transition: transform 180ms cubic-bezier(0.2, 0.9, 0.3, 1.2); }
+  .switch[aria-checked="true"] { background: var(--accent); box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--accent-fg) 35%, transparent), 0 0 14px -4px var(--accent); }
+  .switch[aria-checked="true"]::after { transform: translateX(20px); background: var(--accent-fg); }
+  @media (prefers-reduced-motion: reduce) { .switch::after { transition: none; } }
+
+  /* Subscriptions segmented radio */
+  .segr { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); padding: 4px; border-radius: 12px; background: var(--surface-2); box-shadow: inset 0 0 0 1px var(--line); }
+  .segr label { position: relative; text-align: center; padding: 0.5rem 0.25rem; border-radius: 9px; font-size: 0.875rem; font-weight: 600; color: var(--muted); cursor: pointer; }
+  .segr input { position: absolute; opacity: 0; inset: 0; margin: 0; cursor: pointer; }
+  .segr label.on { background: var(--surface); color: var(--fg); box-shadow: var(--card-hi), 0 1px 3px rgb(0 0 0 / 0.14), inset 0 -2px 0 var(--accent); }
+
+  /* Preview tray */
+  .tray { background: var(--surface-2); border: 1px solid var(--line); border-radius: 20px; padding: 1.25rem; box-shadow: var(--card-hi); }
+  .tray h2 { margin-top: 0.25rem; font-size: 1.125rem; font-weight: 700; }
+  .tray > p.t-small { margin-top: 0.25rem; }
+  .slips { margin-top: 1rem; display: grid; gap: 1rem; }
+  .slip { padding-top: 0.875rem; padding-left: 1rem; padding-right: 1rem; }
+  .slip .top { display: flex; align-items: flex-start; justify-content: space-between; gap: 0.75rem; }
+  .slip .ttl { font-family: ui-sans-serif, system-ui, sans-serif; font-size: 13px; font-weight: 650; line-height: 1.35; overflow-wrap: anywhere; }
+  .slip .site { font-size: 11px; }
+  .slip .stamp { font-size: 11px; flex-shrink: 0; margin-top: 0.125rem; }
+  .slip hr { margin: 0.625rem 0; }
+  .slip .msg { font-size: 12px; line-height: 1.45; overflow-wrap: anywhere; }
+  .tray .foot { margin-top: 1rem; font-size: 0.75rem; line-height: 1.6; color: var(--subtle); }
+
+  /* Save bar */
+  /* sticky bottom:0 in the app; static here so full-page screenshots stay clean */
+  .savebar { position: relative; margin-top: 1.5rem; border-top: 1px solid var(--line); background: color-mix(in oklab, var(--bg) 88%, transparent); backdrop-filter: blur(10px); }
+  .savebar .in { max-width: 72rem; margin: 0 auto; padding: 1rem 1.5rem; display: flex; flex-wrap: wrap; align-items: center; gap: 0.75rem; }
+  @media (max-width: 640px) { .savebar .in { padding: 0.875rem 1rem; } .saved { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; } }
+  .saved { display: inline-flex; align-items: center; gap: 0.5rem; font-size: 0.875rem; color: var(--muted); }
+  .saved::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: var(--allow); box-shadow: 0 0 0 3px var(--allow-soft); }
+  .savebar .push { margin-left: auto; }
+  .btn-lg { height: 3rem; padding: 0 1.5rem; font-size: 1rem; }
+</style>
+</head>
+<body>
+<header class="nav"><div class="wrap"><a class="brandmark" href="#"><svg viewBox="0 0 32 32" width="24" height="24" aria-hidden="true" focusable="false"><path d="M16 2.5 4.5 6.8v8.4c0 7.2 4.9 12.4 11.5 14.3 6.6-1.9 11.5-7.1 11.5-14.3V6.8L16 2.5Z" fill="var(--brand)"/><path d="m10.2 16.4 4 4 7.6-8.3" fill="none" stroke="var(--bg)" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/></svg><span>Guardrail</span></a><ul><li><a href="#">Check</a></li><li><a href="#" aria-current="page">Rules</a></li><li><a href="#">Activity</a></li><li><a href="#">Connect</a></li></ul><button class="toggle" aria-label="System theme">◐</button></div></header>
+
+<main>
+<div class="page">
+  <p class="eyebrow c-brand">Your boundaries</p>
+  <h1 class="t-display">Your money rules</h1>
+  <p class="t-lead intro">Decide once what you’re comfortable paying for. Every check — from this site, the Chrome extension or an AI agent — is held to these lines by plain code, so the same terms always get the same answer.</p>
+
+  <form class="layout" onsubmit="return false" novalidate>
+    <div class="col">
+      <section class="surface-ink plain" aria-labelledby="rules-summary-title">
+        <h2 id="rules-summary-title" class="eyebrow">In plain words</h2>
+        <p aria-live="polite">Guardrail will block anything over <mark class="hl num">$100</mark> (or over <mark class="hl num">$100 a month</mark> for a subscription), ask me before any subscription, only accept plans I can cancel <mark class="hl num">any month</mark>, block early-cancellation fees, block added fees over <mark class="hl num">10%</mark> of the price and ask me before a free trial turns into a charge.</p>
+      </section>
+
+      <fieldset>
+        <legend>Start from a preset</legend>
+        <p class="t-small" style="margin-top:0.25rem">Presets fill in the rules below. Nothing changes until you save.</p>
+        <div class="presets">
+          <button type="button" class="card preset" aria-pressed="false"><span class="name">Strict</span><span class="blurb">$50 limit, no subscriptions, no lock-ins.</span></button>
+          <button type="button" class="card preset" aria-pressed="true"><span class="name">Balanced <span class="sel" aria-hidden="true">Selected</span></span><span class="blurb">The defaults: ask before subscriptions and trials.</span></button>
+          <button type="button" class="card preset" aria-pressed="false"><span class="name">Relaxed</span><span class="blurb">$250 limit, subscriptions OK, up to a year.</span></button>
+        </div>
+      </fieldset>
+
+      <div class="card rules">
+        <div class="rrow" id="rule-budget-row">
+          <div><label class="ttl" id="rule-budget-label" for="rule-budget">Spending limit per purchase</label>
+            <p class="desc" id="rule-budget-help">Blocks anything that costs more than this — the one-time price, or the monthly cost of a subscription (annual plans are divided by 12).</p></div>
+          <div>
+            <div class="inbox"><span class="pre">$</span><input id="rule-budget" class="field num has-pre" type="number" value="100" aria-describedby="rule-budget-help"></div>
+            <input id="rule-budget-range" type="range" min="5" max="500" step="5" value="100" style="--p:19.2%" aria-labelledby="rule-budget-label" aria-valuetext="$100">
+            <div class="ticks num" aria-hidden="true"><span>$5</span><span>$500+</span></div>
+          </div>
+        </div>
+
+        <div class="rrow sw">
+          <div><p class="ttl" id="rule-month-total-label">Monthly total</p>
+            <p class="desc" id="rule-month-total-help">Blocks a purchase that would take this month’s confirmed purchases over this amount.</p></div>
+          <button id="rule-month-total-on" type="button" role="switch" class="switch" aria-checked="false" aria-labelledby="rule-month-total-label" aria-describedby="rule-month-total-help"></button>
+        </div>
+
+        <fieldset class="rrow" id="rule-subscriptions">
+          <div><legend class="ttl">Subscriptions</legend>
+            <p class="desc">Any recurring charge needs your OK.</p></div>
+          <div class="segr" role="radiogroup" aria-label="Subscriptions">
+            <label><input type="radio" name="subs" value="allow">Allow</label>
+            <label class="on"><input type="radio" name="subs" value="ask" checked>Ask me</label>
+            <label><input type="radio" name="subs" value="block">Block</label>
+          </div>
+        </fieldset>
+
+        <div class="rrow">
+          <div><label class="ttl" id="rule-commitment-label" for="rule-commitment">Longest commitment</label>
+            <p class="desc" id="rule-commitment-help">Blocks plans that lock you in for longer, like an “annual plan, billed monthly”. 1 month means cancel-anytime only.</p></div>
+          <div>
+            <div class="inbox"><input id="rule-commitment" class="field num has-suf" type="number" value="1" aria-describedby="rule-commitment-help"><span class="suf">month</span></div>
+            <input id="rule-commitment-range" type="range" min="1" max="36" step="1" value="1" style="--p:0%" aria-labelledby="rule-commitment-label" aria-valuetext="1 mo">
+            <div class="ticks num" aria-hidden="true"><span>1 mo</span><span>36 mo+</span></div>
+          </div>
+        </div>
+
+        <div class="rrow">
+          <div><label class="ttl" id="rule-fees-label" for="rule-fees">Added fees limit</label>
+            <p class="desc" id="rule-fees-help">Blocks purchases where mandatory extra fees (service, activation, resort…) add more than this share of the price. Fees within the limit are noted.</p></div>
+          <div>
+            <div class="inbox"><input id="rule-fees" class="field num has-suf" type="number" value="10" aria-describedby="rule-fees-help"><span class="suf">% of price</span></div>
+            <input id="rule-fees-range" type="range" min="0" max="50" step="1" value="10" style="--p:20%" aria-labelledby="rule-fees-label" aria-valuetext="10%">
+            <div class="ticks num" aria-hidden="true"><span>0%</span><span>50%+</span></div>
+          </div>
+        </div>
+
+        <div class="rrow sw">
+          <div><p class="ttl" id="rule-etf-label">Block early-termination fees</p>
+            <p class="desc" id="rule-etf-help">Any fee for cancelling before the term ends is a Block.</p></div>
+          <button id="rule-etf" type="button" role="switch" class="switch" aria-checked="true" aria-labelledby="rule-etf-label" aria-describedby="rule-etf-help"></button>
+        </div>
+
+        <div class="rrow sw">
+          <div><p class="ttl" id="rule-trial-label">Ask before free trials</p>
+            <p class="desc" id="rule-trial-help">A trial that turns into a charge needs your OK, and you get a calendar reminder to cancel in time. Off: trials are noted but don’t change the answer.</p></div>
+          <button id="rule-trial" type="button" role="switch" class="switch" aria-checked="true" aria-labelledby="rule-trial-label" aria-describedby="rule-trial-help"></button>
+        </div>
+      </div>
+    </div>
+
+    <aside class="col">
+      <section class="tray" aria-labelledby="preview-title">
+        <p class="eyebrow subtle">Preview</p>
+        <h2 id="preview-title">Under your saved rules</h2>
+        <p class="t-small">The three example pages, judged by the same code that checks every purchase.</p>
+        <ul class="slips" aria-label="Example verdicts">
+          <li class="receipt slip">
+            <div class="top"><div style="min-width:0"><p class="ttl">ADT Pro Install monitoring plans</p><p class="muted site">adt.com</p></div>
+              <span class="stamp stamp-block" data-testid="preview-01-annual-contract-adt-monitoring">Block</span></div>
+            <hr class="receipt-rule">
+            <p class="msg">Charges <span class="hl hl-block">$599.00 today</span> — above your spending limit of $100 per purchase.</p>
+          </li>
+          <li class="receipt slip">
+            <div class="top"><div style="min-width:0"><p class="ttl">Coursera Plus pricing</p><p class="muted site">coursera.org</p></div>
+              <span class="stamp stamp-ask" data-testid="preview-02-free-trial-coursera-plus">Ask me</span></div>
+            <hr class="receipt-rule">
+            <p class="msg">This is a recurring subscription (monthly billing) at <span class="hl">$59.00</span> — your rules say to ask before subscribing.</p>
+          </li>
+          <li class="receipt slip">
+            <div class="top"><div style="min-width:0"><p class="ttl">The Pragmatic Programmer, 20th Anniversary Edition (ebook)</p><p class="muted site">pragprog.com</p></div>
+              <span class="stamp stamp-allow" data-testid="preview-03-one-time-purchase-pragprog">Allow</span></div>
+            <hr class="receipt-rule">
+            <p class="msg">Nothing in your rules objects.</p>
+          </li>
+        </ul>
+        <p class="foot">Terms recorded from one real check of each saved page on Dec 20, 2026. The preview reruns only the rules — no AI call, nothing saved.</p>
+      </section>
+    </aside>
+  </form>
+</div>
+
+<div class="savebar">
+  <div class="in">
+    <button type="submit" class="btn btn-brand btn-lg">Save rules</button>
+    <span class="saved" role="status">All changes saved</span>
+    <button type="button" class="btn btn-ghost push">Reset to defaults</button>
+  </div>
+</div>
+</main>
+</body>
+</html>

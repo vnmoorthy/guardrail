@@ -1,0 +1,51 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 480 120" role="img" class="grh">
+<title>An AI agent stopped at Guardrail's checkpoint before it pays</title>
+<style>
+.grh{--a:var(--accent,#c6f24e);--i:var(--ink,#0a1c16);--p:var(--paper,#fffdf5);--f:var(--fg,#0a1c16);--m:var(--muted,#5b6b63);--s:var(--stamp-block,#b42318)}
+@media (prefers-color-scheme:dark){.grh{--i:var(--ink,#040b08);--p:var(--paper,#f7f2e6);--f:var(--fg,#e6eee9);--m:var(--muted,#93a69c)}}
+.grh .a{fill:var(--a)}.grh .i{fill:var(--i)}.grh .f{fill:var(--f)}
+.grh .p{fill:var(--p);stroke:var(--i);stroke-opacity:.25;stroke-linejoin:round}
+.grh .ar{fill:none;stroke:var(--a);stroke-width:1.5}
+.grh .ln{fill:none;stroke:var(--m);stroke-width:1.5;stroke-dasharray:3 6;stroke-linecap:round}
+.grh .gd{stroke:var(--m);stroke-opacity:.4}
+.grh .t{font:600 11px ui-monospace,monospace;fill:var(--f);text-anchor:middle}
+.grh .r{fill:none;stroke:var(--i);stroke-opacity:.3;stroke-linecap:round}
+.grh .ao{stroke:var(--f);stroke-width:1}
+.grh .tk{fill:var(--p);stroke:var(--i);stroke-width:1.5}
+.grh .sk{fill:none;stroke:var(--s)}
+.grh .st{fill:var(--s);font:800 12.5px ui-sans-serif,system-ui,sans-serif;letter-spacing:1.5px;text-anchor:middle}
+.grh .tok{transform:translateX(172px);animation:grh-go 1.5s cubic-bezier(.3,.6,.3,1) both}
+.grh .arm{transform-box:view-box;transform-origin:357px 50px;animation:grh-arm .55s .45s cubic-bezier(.5,0,.3,1.45) both}
+.grh .stp{transform-box:fill-box;transform-origin:center;animation:grh-stp .45s 1.45s cubic-bezier(.2,.9,.3,1.3) both}
+.grh .rg{transform-box:fill-box;transform-origin:center;opacity:0;animation:grh-rg .8s 1.6s ease-out both}
+@keyframes grh-go{0%{transform:translateX(0)}72%{transform:translateX(178px)}84%{transform:translateX(166px)}100%{transform:translateX(172px)}}
+@keyframes grh-arm{0%{transform:rotate(80deg)}100%{transform:rotate(0)}}
+@keyframes grh-stp{0%{opacity:0;transform:scale(1.9)}60%{opacity:1;transform:scale(.92)}100%{opacity:1;transform:scale(1)}}
+@keyframes grh-rg{0%{opacity:0;transform:scale(.6)}8%{opacity:.6}100%{opacity:0;transform:scale(1.5)}}
+@media (prefers-reduced-motion:reduce){.grh .tok,.grh .arm,.grh .stp,.grh .rg{animation:none}}
+</style>
+<path class="gd" d="M8 86h376"/>
+<path class="ln" d="M74 50h208"/>
+<rect class="i" x="14" y="24" width="52" height="52" rx="14"/>
+<rect class="ar" x="14.75" y="24.75" width="50.5" height="50.5" rx="13.25"/>
+<path class="p" stroke="none" d="M31 34v22l5.2-5.1 3.9 9.1 3.9-1.8-3.9-8.6h6.5z"/>
+<path class="a" d="M52 28l1.5 4 4 1.5-4 1.5-1.5 4-1.5-4-4-1.5 4-1.5z"/>
+<text class="t" x="40" y="104">Agent</text>
+<g class="tok"><rect class="tk" x="78" y="41" width="28" height="18" rx="3.5"/><rect class="i" x="78.75" y="45" width="26.5" height="3.5"/><rect class="i" x="82" y="52" width="6" height="4" rx="1" opacity=".55"/></g>
+<rect class="f" x="286" y="53" width="6" height="33" rx="1.5"/>
+<rect class="f" x="283" y="52" width="12" height="3" rx="1.5"/>
+<rect class="f" x="353" y="40" width="8" height="46" rx="2"/>
+<g class="arm"><rect class="a ao" x="286" y="46" width="74" height="8" rx="4"/><path class="i" d="M296 46.5h6l-3 7h-6zM310 46.5h6l-3 7h-6zM324 46.5h6l-3 7h-6zM338 46.5h6l-3 7h-6z"/></g>
+<rect class="f" x="346" y="40" width="22" height="20" rx="5"/>
+<circle class="a" cx="357" cy="50" r="3.2"/>
+<text class="t" x="326" y="104">Guardrail</text>
+<path class="p" d="M396 20q0-4 4-4h62q4 0 4 4v64l-3.5 4-3.5-4-3.5 4-3.5-4-3.5 4-3.5-4-3.5 4-3.5-4-3.5 4-3.5-4-3.5 4-3.5-4-3.5 4-3.5-4-3.5 4-3.5-4-3.5 4-3.5-4-3.5 4-3.5-4z"/>
+<path class="r" stroke-width="3" d="M404 27h26"/>
+<path class="r" stroke-width="1.6" d="M404 36h44M404 78h18M442 78h16"/>
+<circle class="sk rg" cx="431" cy="58" r="30" stroke-width="2"/>
+<g transform="rotate(-10 431 58)"><g class="stp">
+<rect class="sk" x="400" y="45" width="62" height="26" rx="4" stroke-width="2.5"/>
+<rect class="sk" x="403.5" y="48.5" width="55" height="19" rx="2" stroke-width="1"/>
+<text class="st" x="431" y="62.5">BLOCK</text>
+</g></g>
+</svg>
