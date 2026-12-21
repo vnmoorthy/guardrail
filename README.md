@@ -11,6 +11,9 @@ your own rules and stamps the purchase **Allow**, **Ask me** or **Block**.
 > Guidance, not financial or legal advice. Guardrail reads pages with an AI model and can misread
 > them — always check the merchant's own terms before you pay.
 
+**[Try it in your browser](https://vnmoorthy.github.io/guardrail/)**: pick a real page, change your rules and watch the
+answer change. No install, no key.
+
 ## Quick start
 
 Requirements: Node.js 22+, git and a Fireworks API key
@@ -55,6 +58,24 @@ fees) · [PragProg Allow](docs/screenshots/card-allow.png) · [dark mode](docs/s
 [home](docs/screenshots/home-hero-light.png) · [rules](docs/screenshots/rules-page.png) ·
 [activity](docs/screenshots/activity-page.png) · [connect](docs/screenshots/connect-page.png) ·
 [mobile](docs/screenshots/mobile-ask-verdict.png)
+
+## How it compares
+
+Payment tools decide how much an agent may spend. Guardrail decides whether the deal is one you'd
+accept. It works next to these tools, not against them.
+
+| | What it controls before paying | Reads the terms of this purchase? |
+| --- | --- | --- |
+| Virtual cards (Privacy.com MCP server) | Spend limit, pause a card | Not in the docs we read |
+| Checkout and payment protocols (ACP, used by ChatGPT; AP2; Visa Trusted Agent Protocol) | The order, the user's signed approval, the agent's identity | Not in the docs we read; ACP can pass a link to the terms |
+| Claude in Chrome | Approval for each action; its help center says it can't make purchases | No |
+| ToS;DR | Grades a whole site's terms and privacy policy | Not for one purchase |
+| **Guardrail** | Your rules: Allow, Ask me or Block | **Yes, with quotes from the page** |
+
+A $100 card limit stops a $600 charge. It doesn't stop a free trial that turns into $59 a month.
+Where Guardrail is weaker: it is new, has no users yet, runs on your own computer with your own API
+key, and is advisory unless the experimental hook is installed. Sources, the biggest threats and
+what we could not check: [docs/COMPETITORS.md](docs/COMPETITORS.md) (read Dec 20, 2026).
 
 ## Three surfaces, one pipeline
 
@@ -493,6 +514,9 @@ Guardrail was built on December 20, 2026 by **NarasingaMoorthy V** and **Jason C
 **Claude Code** as the coding agent. All code is AI-assisted; Guardrail is a new project with no
 prior code.
 
+**By the numbers:** about 79% of our coding agents' tokens ran through Fireworks Nexus (measured from the
+session logs on Dec 20, 2026: 162 million tokens, cached reads included).
+
 **Built through Fireworks Nexus** (Nexus Auto, category **Open + closed**; it routed to DeepSeek
 V4.1 Flash Ultra-fast, GLM 5.3 and Claude Opus 5.5): the initial scaffold (API, rules engine, MCP
 server, first UI, first extension), the finished Chrome extension, the real-page examples and
@@ -504,10 +528,10 @@ UI, review fixes) and two Claude Fable 5.2 review passes ran on Anthropic's API 
 and orchestration used the Claude desktop app.
 
 **Later work through Fireworks Nexus:** the current redesign, the accuracy work, spending controls, the
-installer, the Claude Code hook and the fixes that followed were built with Claude Code through
+installer, the Claude Code hook, the cost receipt, the live demo page and the fixes that followed were built with Claude Code through
 Fireworks Nexus (Claude Opus 5.5 and Nexus Auto).
 
-**In the Claude desktop app, directly on Anthropic:** competitor research, simulated-shopper tests
+**In the Claude desktop app and Claude cloud sessions, directly on Anthropic:** competitor research, simulated-shopper tests
 (AI-driven test personas, not real users), code and security reviews, the pitch deck and the
 storyboard.
 
