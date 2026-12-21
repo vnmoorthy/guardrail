@@ -148,7 +148,7 @@ In `CheckpointReplay.tsx`, between the closing `</div>` of block "1. The agent's
   <span className="barrier-post" />
 </div>
 ```
-In the same file: the figcaption dot `bg-brand` becomes `bg-accent shadow-[0_0_0_4px_color-mix(in_oklab,var(--accent)_25%,transparent)]`; the label `Agent → check_purchase` class `text-ink-muted` becomes `text-accent`.
+In the same file: the figcaption dot `bg-brand` becomes `bg-accent ring-4 ring-accent/25`; the label `Agent → check_purchase` class `text-ink-muted` becomes `text-accent`.
 In `globals.css` `@layer components` add:
 ```css
 .barrier { display: flex; align-items: center; gap: 0.6rem; }
@@ -188,7 +188,7 @@ Looks like: the headline fits in 3 lines at 1440 with "every AI agent." on a lim
 ## 7. Verdict card (`src/components/VerdictCard.tsx`)
 
 - Article: `card scroll-mt-24 overflow-hidden shadow-lift` unchanged (gets step 2 and 3 for free).
-- Header band: add `bg-[radial-gradient(120%_100%_at_100%_0%,color-mix(in_oklab,currentColor_6%,transparent),transparent_60%)]` is NOT needed; instead only change `pb-6 pt-6` to `pb-7 pt-7` and the summary `sm:text-2xl` to `sm:text-[1.75rem]`.
+- Header band: `pb-6 pt-6` becomes `pb-7 pt-7`; the summary `sm:text-2xl` becomes `sm:text-[1.75rem]`. Tone classes stay; the stamp already gets steps 2 and 3. Target look: `mockup/verdict.html`.
 - `CostReceipt` `<p>`: classes `font-mono text-xs leading-snug text-muted break-words` become `font-mono text-xs leading-snug break-words rounded-lg bg-paper px-3 py-2 text-paper-muted ring-1 ring-paper-line`. Keep `data-testid="cost-receipt"` and the text.
 
 ## 8. Nav (`src/components/SiteNav.tsx`)
@@ -205,7 +205,8 @@ Looks like: the headline fits in 3 lines at 1440 with "every AI agent." on a lim
 
 - Activity empty state: copy `docs/design/assets/empty-receipt.svg` to `public/empty-receipt.svg` and, inside the existing `aria-hidden` ghost receipt column of `ActivityLog.tsx`, it may replace the ghost receipt with `<img src="/empty-receipt.svg" width={160} height={128} alt="" className="mx-auto" />`. Keep "No checks yet" and both links.
 - Hero lane: `docs/design/assets/checkpoint-hero.svg` can be inlined in the Connect page MCP section (decorative, `aria-hidden`).
-- Paper grain: copy `assets/grain.svg` to `public/grain.svg` and add to `.receipt`: `background-image: linear-gradient(rgb(255 255 255 / 0.0), rgb(255 255 255 / 0.0)), url(/grain.svg); background-blend-mode: multiply;` at low opacity. Skip if any doubt.
+- Paper grain (skip if any doubt): copy `docs/design/assets/grain.svg` to `public/grain.svg` and add `.receipt::after { content: ""; position: absolute; inset: 0; pointer-events: none; background: var(--paper-fg); opacity: 0.05; -webkit-mask: url(/grain.svg); mask: url(/grain.svg); }`.
+- The SVGs read theme variables only when inlined. As `<img>` they fall back to built-in colours that follow the OS dark setting, not the site toggle. `checkpoint-hero.svg` uses `--stamp-block` (fallback #b42318) because the dark `--block` is too faint on paper.
 
 ## Check before you stop
 

@@ -141,3 +141,6 @@ The existing global `prefers-reduced-motion` rule in `globals.css` stays and sti
 - `mockup/*.html` and `mockup/shots/*.png`: home, verdict, rules, activity at 1440 and 390, light and dark.
 - `assets/`: original SVGs (hero lane animation, grain texture, empty state).
 - `APPLY.md`: the ordered steps.
+- `contrast.js`: recomputes the contrast table (`node docs/design/contrast.js`).
+
+Mockup caveats: copy and numbers come from the app, `examples/` and `src/lib/rules-engine.ts` templates. Exceptions, marked here so nobody ships them: the entry sources and times on `activity.html` are placeholders, and the verdict summary sentence on `verdict.html` is composed from the example's facts (the app writes its own summary). The rules page save bar is static in the mockup; the app keeps it sticky.
