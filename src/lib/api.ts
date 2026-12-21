@@ -15,10 +15,12 @@ export async function readJson(request: Request): Promise<unknown> {
 
 /** First zod issue as a readable sentence, e.g. "monthly_budget_usd: must be positive". */
 export function describeIssues(
-  issues: readonly { path: readonly PropertyKey[]; message: string }[]
+  issues: readonly { path: readonly PropertyKey[]; message: string; code?: string }[]
 ): string {
   const i = issues[0];
   if (!i) return "Invalid request.";
+  // Our own messages are full sentences meant for people: no field prefix.
+  if (i.code === "custom") return i.message;
   const where = i.path.map(String).join(".");
   return where ? `${where}: ${i.message}` : i.message;
 }

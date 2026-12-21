@@ -136,3 +136,36 @@ describe("a trial belongs to the plan being priced", () => {
     expect(r.extraction.trial_days.value).toBe(30);
   });
 });
+
+import { CheckRequestSchema } from "../src/lib/types";
+import { describeIssues } from "../src/lib/api";
+import { BAD_URL_MESSAGE, normaliseUrlInput } from "../src/lib/url-input";
+
+describe("typed addresses", () => {
+  it("adds https:// to an address without it and keeps http(s) ones", () => {
+    expect(normaliseUrlInput("linear.app/pricing")).toBe("https://linear.app/pricing");
+    expect(normaliseUrlInput("  www.example.com ")).toBe("https://www.example.com");
+    expect(normaliseUrlInput("example.com:8080/x")).toBe("https://example.com:8080/x");
+    expect(normaliseUrlInput("http://example.com/a")).toBe("http://example.com/a");
+    expect(normaliseUrlInput("HTTPS://example.com")).toBe("HTTPS://example.com");
+  });
+  it("refuses things that aren't web addresses", () => {
+    for (const s of ["not a url", "", "pricing", "ftp://example.com/x", "javascript:alert(1)", "mailto:a@b.com", "file:///etc/passwd"]) {
+      expect(normaliseUrlInput(s)).toBeNull();
+    }
+  });
+  it("a bad url posted to the API gets the plain-words message, not 'url: Invalid URL'", () => {
+    const parsed = CheckRequestSchema.safeParse({ url: "not a url" });
+    expect(parsed.success).toBe(false);
+    if (!parsed.success) expect(describeIssues(parsed.error.issues)).toBe(BAD_URL_MESSAGE);
+    expect(BAD_URL_MESSAGE).toBe("Enter a full web address, like https://example.com/pricing.");
+  });
+  it("the API accepts an address without https://", () => {
+    const parsed = CheckRequestSchema.safeParse({ url: "github.com/pricing" });
+    expect(parsed.success && parsed.data.url).toBe("https://github.com/pricing");
+  });
+  it("other field errors keep their field name", () => {
+    const parsed = CheckRequestSchema.safeParse({ url: "https://example.com", max_price_usd: -1 });
+    expect(!parsed.success && describeIssues(parsed.error.issues)).toMatch(/^max_price_usd: /);
+  });
+});

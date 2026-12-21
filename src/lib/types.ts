@@ -1,3 +1,4 @@
+import { BAD_URL_MESSAGE, normaliseUrlInput } from "./url-input";
 import { z } from "zod";
 
 /** A field extracted from the page: a value plus the verbatim quote that proves it. */
@@ -245,7 +246,19 @@ export const MAX_PAGE_TEXT_CHARS = 200_000;
 
 export const CheckRequestSchema = z
   .object({
-    url: z.string().trim().url().max(2048).optional(),
+    url: z
+      .string()
+      .trim()
+      .max(2048)
+      .transform((v, ctx) => {
+        const u = normaliseUrlInput(v);
+        if (u === null) {
+          ctx.addIssue({ code: "custom", message: BAD_URL_MESSAGE });
+          return z.NEVER;
+        }
+        return u;
+      })
+      .optional(),
     pageText: z.string().trim().min(1).max(MAX_PAGE_TEXT_CHARS).optional(),
     intent: z.string().trim().max(500).optional(),
     max_price_usd: z.number().positive().optional(),
