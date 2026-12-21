@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { DECISION_LABEL, modelName, money, perPeriod, seconds } from "@/lib/format";
+import type { MonthTotal } from "@/lib/controls";
 import type { LogEntry } from "@/lib/store";
 import type { BillingPeriod, Decision } from "@/lib/types";
 import styles from "./ActivityLog.module.css";
@@ -64,6 +65,92 @@ function Tile({ label, value, hint, tone }: { label: string; value: number; hint
   );
 }
 
+/** "Confirmed this month": only what the user marked "I bought this". Never called spent or saved. */
+function MonthCard({ month }: { month: MonthTotal }) {
+  return (
+    <section aria-labelledby="month-title" className="card mb-3 flex flex-wrap items-end justify-between gap-x-6 gap-y-2 px-4 py-3.5">
+      <div>
+        <h2 id="month-title" className="text-xs font-medium text-muted">
+          Confirmed this month
+        </h2>
+        <p className="num mt-1 text-3xl font-bold tracking-tight">{money(month.usd, "USD")}</p>
+        <p className="mt-0.5 text-xs text-subtle">
+          {month.count === 0
+            ? "Nothing marked yet. Open a check and choose “I bought this” after you buy."
+            : `${month.count} ${month.count === 1 ? "purchase" : "purchases"} you marked “I bought this”, in US dollars`}
+        </p>
+      </div>
+      {month.not_added.length > 0 ? (
+        <div className="text-xs text-muted">
+          <p className="font-medium">Not added (other currency or no price):</p>
+          <ul className="mt-0.5">
+            {month.not_added.map((x) => (
+              <li key={x.id} className="num">
+                {x.site ?? "Pasted page text"} · {x.amount === null ? "no price" : money(x.amount, x.currency)}
+              </li>
+            ))}
+          </ul>
+        </div>
+      ) : null}
+    </section>
+  );
+}
+
+function Actions({ e, onChange }: { e: LogEntry; onChange: () => void }) {
+  const toast = useToast();
+  const [busy, setBusy] = useState(false);
+  async function send(url: string, body: unknown, done: (json: { store?: string }) => string) {
+    setBusy(true);
+    try {
+      const res = await fetch(url, {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify(body),
+      });
+      const json = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(json.error ?? `HTTP ${res.status}`);
+      toast(done(json));
+      onChange();
+    } catch (err) {
+      toast(err instanceof Error ? err.message : "Something went wrong", "error");
+    } finally {
+      setBusy(false);
+    }
+  }
+  if (e.kind !== "check") return null;
+  const bought = Boolean(e.purchased_at);
+  return (
+    <div className="flex flex-wrap items-center gap-2 px-4 pb-4 sm:px-5 sm:pl-[4.25rem]">
+      <button
+        type="button"
+        className={`btn h-9 ${bought ? "btn-ghost" : "btn-secondary"}`}
+        disabled={busy}
+        onClick={() =>
+          send("/api/log/purchase", { id: e.id, bought: !bought }, () =>
+            bought ? "Unmarked: no longer counted this month" : "Marked as bought: counted in “Confirmed this month”"
+          )
+        }
+      >
+        {bought ? "Undo “I bought this”" : "I bought this"}
+      </button>
+      {e.url ? (
+        <button
+          type="button"
+          className="btn btn-ghost h-9"
+          disabled={busy}
+          onClick={() =>
+            send("/api/rules/stores", { list: "blocked", action: "add", store: e.url }, (j) =>
+              `Blocked ${j.store ?? "this store"}: future checks there are blocked without reading the page`
+            )
+          }
+        >
+          Block this store
+        </button>
+      ) : null}
+    </div>
+  );
+}
+
 function Detail({ e, all }: { e: LogEntry; all: LogEntry[] }) {
   const original = e.override_of ? all.find((x) => x.id === e.override_of) : null;
   const rows: [string, React.ReactNode][] = [
@@ -79,6 +166,7 @@ function Detail({ e, all }: { e: LogEntry; all: LogEntry[] }) {
     ["From", SOURCE_LABEL[e.source] ?? e.source],
     ["When", new Date(e.timestamp).toLocaleString()],
   ];
+  if (e.purchased_at) rows.push(["You bought it", new Date(e.purchased_at).toLocaleString()]);
   if (e.kind === "check") {
     rows.push(["Checked in", e.latency_ms !== null ? seconds(e.latency_ms) : "—"]);
     rows.push(["Model", e.model ? modelName(e.model) : "—"]);
@@ -100,6 +188,7 @@ function Detail({ e, all }: { e: LogEntry; all: LogEntry[] }) {
 export function ActivityLog() {
   const toast = useToast();
   const [entries, setEntries] = useState<LogEntry[] | null>(null);
+  const [month, setMonth] = useState<MonthTotal | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [filter, setFilter] = useState<Filter>("all");
   const [source, setSource] = useState<SourceFilter>("any");
@@ -113,8 +202,9 @@ export function ActivityLog() {
     try {
       const res = await fetch("/api/log", { cache: "no-store" });
       if (!res.ok) throw new Error();
-      const json = (await res.json()) as { entries: LogEntry[] };
+      const json = (await res.json()) as { entries: LogEntry[]; month?: MonthTotal };
       setEntries(json.entries);
+      setMonth(json.month ?? null);
       setError(null);
     } catch {
       setError("Couldn't load the activity log. Make sure the Guardrail server is running.");
@@ -197,6 +287,7 @@ export function ActivityLog() {
 
   return (
     <div className="mt-8">
+      {entries && entries.length > 0 && month ? <MonthCard month={month} /> : null}
       {entries && entries.length > 0 ? (
         <dl className="mb-8 grid grid-cols-2 gap-3 lg:grid-cols-4" aria-label="Summary">
           <Tile label="Checks" value={checks} hint={checks === 1 ? "page checked" : "pages checked"} />
@@ -371,6 +462,9 @@ export function ActivityLog() {
                           {SOURCE_LABEL[e.source] ?? e.source}
                         </span>
                         <span>{when(e.timestamp)}</span>
+                        {e.purchased_at ? (
+                          <span className="rounded bg-allow-soft px-1.5 py-px font-medium text-allow">Bought</span>
+                        ) : null}
                         <span className="num text-fg sm:hidden">{price(e)}</span>
                       </span>
                     </span>
@@ -382,7 +476,12 @@ export function ActivityLog() {
                     </span>
                   </button>
                   <div id={`entry-${e.id}`} hidden={!isOpen}>
-                    {isOpen ? <Detail e={e} all={entries} /> : null}
+                    {isOpen ? (
+                      <>
+                        <Detail e={e} all={entries} />
+                        <Actions e={e} onChange={load} />
+                      </>
+                    ) : null}
                   </div>
                 </li>
               );

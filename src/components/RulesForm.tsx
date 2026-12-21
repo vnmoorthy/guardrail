@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useState } from "react";
 import type { Rules } from "@/lib/types";
 import { RulesPreview } from "./rules/RulesPreview";
+import { SpendingControls } from "./rules/SpendingControls";
 import { summarySentence } from "./rules/summary";
 import { Switch } from "./Switch";
 import { useToast } from "./Toast";
@@ -14,11 +15,17 @@ type Draft = {
   block_if_early_termination_fee: boolean;
   max_added_fees_percent: string;
   require_trial_reminder: boolean;
+  monthly_total_on: boolean;
+  monthly_total_usd: string;
 };
 
 const toDraft = (r: Rules): Draft => ({
-  ...r,
   monthly_budget_usd: String(r.monthly_budget_usd),
+  allow_subscriptions: r.allow_subscriptions,
+  block_if_early_termination_fee: r.block_if_early_termination_fee,
+  require_trial_reminder: r.require_trial_reminder,
+  monthly_total_on: Boolean(r.monthly_total_usd),
+  monthly_total_usd: r.monthly_total_usd ? String(r.monthly_total_usd) : "",
   max_commitment_months: String(r.max_commitment_months),
   max_added_fees_percent: String(r.max_added_fees_percent),
 });
@@ -41,6 +48,10 @@ function validate(d: Draft): { rules?: Rules; errors: Errors } {
   if (d.max_added_fees_percent.trim() === "" || !Number.isFinite(pct) || pct < 0 || pct > 100) {
     errors.max_added_fees_percent = "Enter a percentage from 0 to 100.";
   }
+  const total = Number(d.monthly_total_usd);
+  if (d.monthly_total_on && (d.monthly_total_usd.trim() === "" || !Number.isFinite(total) || total <= 0 || total > 1_000_000)) {
+    errors.monthly_total_usd = "Enter an amount from $1 to $1,000,000, or turn the monthly total off.";
+  }
   if (Object.keys(errors).length) return { errors };
   return {
     errors,
@@ -51,12 +62,25 @@ function validate(d: Draft): { rules?: Rules; errors: Errors } {
       block_if_early_termination_fee: d.block_if_early_termination_fee,
       max_added_fees_percent: pct,
       require_trial_reminder: d.require_trial_reminder,
+      monthly_total_usd: d.monthly_total_on ? Math.round(total * 100) / 100 : null,
     },
   };
 }
 
+/** The rules this form saves with "Save rules" (store lists and the pause save at once, on their own). */
+const formPart = (r: Rules) => ({
+  monthly_budget_usd: r.monthly_budget_usd,
+  allow_subscriptions: r.allow_subscriptions,
+  max_commitment_months: r.max_commitment_months,
+  block_if_early_termination_fee: r.block_if_early_termination_fee,
+  max_added_fees_percent: r.max_added_fees_percent,
+  require_trial_reminder: r.require_trial_reminder,
+  monthly_total_usd: r.monthly_total_usd ?? null,
+});
+
+/** Presets compare and set the six original rules only. */
 const same = (a: Rules | null | undefined, b: Rules | null | undefined) =>
-  Boolean(a && b && JSON.stringify(a) === JSON.stringify(b));
+  Boolean(a && b && JSON.stringify({ ...formPart(a), monthly_total_usd: null }) === JSON.stringify({ ...formPart(b), monthly_total_usd: null }));
 
 type PresetId = "strict" | "balanced" | "relaxed";
 
@@ -231,8 +255,12 @@ export function RulesForm() {
   }, []);
 
   const { rules: valid, errors } = useMemo(() => (draft ? validate(draft) : { errors: {} as Errors }), [draft]);
-  const dirty = Boolean(draft && saved && JSON.stringify(valid ?? draft) !== JSON.stringify(saved));
-  const isDefault = same(saved, defaults);
+  const dirty = Boolean(
+    draft && saved && (valid ? JSON.stringify(formPart(valid)) !== JSON.stringify(formPart(saved)) : true)
+  );
+  const isDefault = Boolean(
+    saved && defaults && JSON.stringify(formPart(saved)) === JSON.stringify(formPart(defaults))
+  );
   const presets = PRESETS.map((p) => ({ ...p, rules: p.id === "balanced" ? defaults ?? undefined : p.rules }));
   const activePreset = presets.find((p) => same(p.rules, valid))?.id ?? null;
   /** What the summary and preview describe: the draft if it is valid, else the saved rules. */
@@ -253,7 +281,7 @@ export function RulesForm() {
       const res = await fetch("/api/rules", {
         method: "PUT",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify(valid),
+        body: JSON.stringify(formPart(valid)),
       });
       const json = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(json.error ?? `HTTP ${res.status}`);
@@ -308,6 +336,8 @@ export function RulesForm() {
   }
 
   return (
+    <div className="mt-8">
+    {saved ? <SpendingControls saved={saved} onSaved={setSaved} /> : null}
     <form onSubmit={save} className="mt-8" noValidate>
       <div className="grid gap-8 lg:grid-cols-[minmax(0,1fr)_21rem]">
         <div className="min-w-0 space-y-6">
@@ -351,7 +381,10 @@ export function RulesForm() {
                   disabled={!p.rules}
                   onClick={() => {
                     if (!p.rules) return;
-                    setDraft(toDraft(p.rules));
+                    const rules = p.rules;
+                    setDraft((d) =>
+                      d ? { ...toDraft(rules), monthly_total_on: d.monthly_total_on, monthly_total_usd: d.monthly_total_usd } : d
+                    );
                     setShowErrors(false);
                   }}
                   className={`card card-lift rounded-xl px-4 py-3 text-left ${
@@ -391,6 +424,60 @@ export function RulesForm() {
                 error={err("monthly_budget_usd")}
               />
             </Row>
+
+            <div className="grid gap-3 py-6 sm:grid-cols-[1fr_16rem] sm:items-start sm:gap-8">
+              <div>
+                <p id="rule-month-total-label" className="font-semibold">
+                  Monthly total
+                </p>
+                <p id="rule-month-total-help" className="mt-1 text-sm leading-relaxed text-muted">
+                  Blocks a purchase that would take this month&apos;s confirmed purchases over this amount.
+                  Only what you mark “I bought this” on the Activity page counts, in US dollars.
+                </p>
+              </div>
+              <div>
+                <div className="flex items-center gap-3">
+                  <Switch
+                    id="rule-month-total-on"
+                    checked={draft.monthly_total_on}
+                    onChange={(v) =>
+                      setDraft((d) =>
+                        (d ? { ...d, monthly_total_on: v } : d)
+                      )
+                    }
+                    labelledBy="rule-month-total-label"
+                    describedBy="rule-month-total-help"
+                  />
+                  <span className="text-sm text-muted">{draft.monthly_total_on ? "On" : "Off"}</span>
+                </div>
+                {draft.monthly_total_on ? (
+                  <div className="relative mt-3">
+                    <span className="pointer-events-none absolute inset-y-0 left-3 flex items-center text-muted">$</span>
+                    <input
+                      id="rule-month-total"
+                      type="number"
+                      inputMode="decimal"
+                      min={1}
+                      step={10}
+                      className="field num pl-7 pr-20 text-lg font-semibold"
+                      aria-label="Monthly total in US dollars"
+                      value={draft.monthly_total_usd}
+                      onChange={(e) => set("monthly_total_usd", e.target.value)}
+                      aria-invalid={err("monthly_total_usd") ? true : undefined}
+                      aria-describedby={`rule-month-total-help${err("monthly_total_usd") ? " rule-month-total-error" : ""}`}
+                    />
+                    <span className="pointer-events-none absolute inset-y-0 right-3 flex items-center text-sm text-muted">
+                      a month
+                    </span>
+                  </div>
+                ) : null}
+                {err("monthly_total_usd") ? (
+                  <p id="rule-month-total-error" className="mt-1.5 text-sm text-block">
+                    {err("monthly_total_usd")}
+                  </p>
+                ) : null}
+              </div>
+            </div>
 
             <fieldset className="grid gap-3 py-6 sm:grid-cols-[1fr_16rem] sm:items-start sm:gap-8">
               <div>
@@ -550,5 +637,6 @@ export function RulesForm() {
         </div>
       </div>
     </form>
+    </div>
   );
 }
