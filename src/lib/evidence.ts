@@ -124,13 +124,34 @@ export function quoteShowsAmount(value: number, quote: string): boolean {
   return new RegExp(`(?<![\\d,.])${numberPattern(value)}(?!\\d|\\.\\d)`, "i").test(quote);
 }
 
-/** True if the quote shows this exact amount as a per-month price ("$499/month", "$499 per month"). */
+/** "per user", "/seat", "a member" between a price and its period ("$10 per user/month"). */
+const PER_SEAT = `(?:(?:/\\s*|per\\s+|a\\s+|each\\s+)(?:users?|seats?|members?|editors?|persons?|people|heads?|agents?)\\b\\s*,?\\s*)?`;
+
+/** True if the quote shows this exact amount as a per-month price ("$499/month", "$499 per month", "$10 per user/month"). */
 export function isQuotedPerMonth(value: number, quote: string): boolean {
   const re = new RegExp(
-    `(?<![\\d,.])${numberPattern(value)}(?![\\d.])\\s*(?:usd\\s*)?(?:/\\s*mo\\b|/\\s*month|per\\s+month|a\\s+month|each\\s+month|monthly|mo\\b)`,
+    `(?<![\\d,.])${numberPattern(value)}(?![\\d.])\\s*(?:usd\\s*)?${PER_SEAT}(?:/\\s*mo\\b|/\\s*month|per\\s+month|a\\s+month|each\\s+month|monthly|mo\\b)`,
     "i"
   );
   return re.test(quote);
+}
+
+/** True if the price is per user/seat ("$10 per user/month"). */
+export function isPerSeat(quote: string | null | undefined): boolean {
+  return !!quote && /(?:\/\s*|\bper\s+|\ba\s+|\beach\s+)(?:users?|seats?|members?|editors?)\b/i.test(quote);
+}
+
+/**
+ * The page text from where the quote starts to a little after it ends, so a
+ * price quoted alone ("$10") is read with the words that follow it on the
+ * page ("per user/month"). Null when the quote isn't found on the page.
+ */
+function quoteWithFollowing(quote: string, pageText: string, extra = 40): string | null {
+  const page = normaliseForMatch(pageText);
+  const q = normaliseForMatch(quote).replace(/^["'\s]+|["'\s.,;:]+$/g, "");
+  if (!q || q.includes("...") || q.includes("…")) return null;
+  const at = page.indexOf(q);
+  return at < 0 ? null : page.slice(at, at + q.length + extra);
 }
 
 /** "billed monthly", "monthly payments": a per-month price on an annual contract is paid month by month. */
@@ -145,16 +166,24 @@ const PAID_MONTHLY = /billed\s+monthly|monthly\s+(?:payments?|billing|installmen
  *   monthly price and mark a 12-month up-front term, so the real yearly
  *   charge is used when the page shows it and flagged as unknown when not.
  */
-export function fixPerMonthBilledAnnually(ex: Extraction): Extraction {
+export function fixPerMonthBilledAnnually(ex: Extraction, pageText?: string): Extraction {
   const quote = ex.recurring_price.quote ?? "";
-  if (
-    ex.billing_period.value !== "annual" ||
-    ex.recurring_price.value === null ||
-    !isQuotedPerMonth(ex.recurring_price.value, quote)
-  ) {
-    return ex;
-  }
+  const per = ex.recurring_price.value;
+  if (ex.billing_period.value !== "annual" || per === null || per <= 0) return ex;
+  // The price's own quote, or the words right after it on the page.
+  const following = pageText && quote ? quoteWithFollowing(quote, pageText) : null;
+  const perMonthIn = [quote, following].find((t): t is string => !!t && isQuotedPerMonth(per, t));
+  if (!perMonthIn) return ex;
   const billingQuote = ex.billing_period.quote ?? quote;
+  // The page prints the yearly total next to the monthly figure
+  // ("$120/year ($10/month)"): that is the up-front charge.
+  if (!ex.billed_upfront_total || ex.billed_upfront_total.value === null) {
+    const yearly = Math.round(per * 12 * 100) / 100;
+    const shown = [quote, following, ex.billing_period.quote, ex.price_today.quote].find(
+      (t): t is string => !!t && quoteShowsAmount(yearly, t)
+    );
+    if (shown) ex = { ...ex, billed_upfront_total: { value: yearly, quote: shown } };
+  }
   if (PAID_MONTHLY.test(`${quote} ${billingQuote}`)) {
     return {
       ...ex,
@@ -400,7 +429,7 @@ export function normaliseExtraction(ex: Extraction, pageText?: string): Extracti
       billing_period: { value: null, quote: null },
     };
   }
-  return fixPrepaidTerm(fixPerMonthBilledAnnually(out));
+  return fixPrepaidTerm(fixPerMonthBilledAnnually(out, pageText));
 }
 
 /** "2% online store transaction fee" read as $2 becomes a 2% fee with no dollar amount. */

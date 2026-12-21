@@ -1,4 +1,5 @@
 import type { BillingPeriod, CostSummary, Decision, ExitTerms, Extraction, PlanRow, Reason, Rules } from "./types";
+import { isPerSeat } from "./evidence";
 
 /**
  * Deterministic rules engine. Plain TypeScript, no LLM: same extraction + same
@@ -51,6 +52,15 @@ export function evaluate(
           ? `Shown as ${fmt(monthlyCost)} a month but billed for ${plural(prepaid ?? 12, "month")} up front — already above your spending limit of $${rules.monthly_budget_usd} per purchase.`
           : `Costs ${fmt(monthlyCost)} a month — above your spending limit of $${rules.monthly_budget_usd} per purchase.`,
         evidence: q(ex.recurring_price) ?? q(ex.price_today),
+      });
+    }
+    const estUpfront = estimatedUpfront(ex);
+    if (!overMonthly && estUpfront !== null && estUpfront > rules.monthly_budget_usd) {
+      reasons.push({
+        rule: "monthly_budget_usd",
+        severity: "block",
+        message: `Shown as ${fmt(recurring ?? 0)} a month${isPerSeat(ex.recurring_price.quote) ? " per user" : ""} but billed for ${plural(prepaid ?? 12, "month")} up front — about ${fmt(estUpfront)} at once (an estimate; the page doesn't print the total), above your spending limit of $${rules.monthly_budget_usd} per purchase.`,
+        evidence: q(ex.recurring_price) ?? q(ex.billing_period),
       });
     }
     const chargedNow = prepaid !== null && !upfrontUnknown ? (today ?? recurring) : today;
@@ -344,6 +354,14 @@ export function prepaidMonths(ex: Extraction): number | null {
   return period ? (MONTHS_PER_PERIOD[period] ?? null) : null;
 }
 
+/** The up-front charge worked out as the monthly price times the months billed (an estimate). */
+export function estimatedUpfront(ex: Extraction): number | null {
+  if (!isUpfrontChargeUnknown(ex)) return null;
+  const per = ex.recurring_price.value;
+  const months = prepaidMonths(ex);
+  return per !== null && per > 0 && months !== null ? round2(per * months) : null;
+}
+
 /** A per-month figure shown for a term billed up front, with the real charge missing. */
 export function isUpfrontChargeUnknown(ex: Extraction): boolean {
   const upfront = ex.upfront_months?.value ?? null;
@@ -395,11 +413,19 @@ export function computeCosts(ex: Extraction): CostSummary {
     usage_based: usage,
   };
   if (usage || upfrontUnknown) {
+    // A per-month price billed up front with no total shown: estimate the
+    // up-front charge as the monthly price times the months billed.
+    const est = upfrontUnknown ? estimatedUpfront(ex) : null;
+    const seat = isPerSeat(ex.recurring_price.quote) || isPerSeat(ex.billing_period.quote) ? " per user" : "";
     return {
       ...base,
       due_today: upfrontUnknown && today !== null && recurring !== null && near(today, recurring) ? null : today,
-      first_year_total: null,
-      first_year_breakdown: null,
+      first_year_total: est,
+      first_year_breakdown:
+        est !== null && recurring !== null && prepaid !== null
+          ? `${prepaid} × ${formatAmount(recurring, currency)}${seat}, billed up front (estimate: the page doesn't print the total)`
+          : null,
+      first_year_is_estimate: est !== null,
       upfront_charge_unknown: upfrontUnknown,
       first_year_is_minimum: false,
     };
