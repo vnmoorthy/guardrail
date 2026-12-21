@@ -1,9 +1,9 @@
 # Title: The Pragmatic Programmer, 20th Anniversary Edition (ebook)
 # Source: https://pragprog.com/titles/tpp20/the-pragmatic-programmer-20th-anniversary-edition/
-# Fetched: 2026-12-20T23:26:54Z
+# Fetched: 2026-12-21T01:25:15Z
 # Intent: "buy the Pragmatic Programmer ebook"
 # Expected: ALLOW
 # Note: Verbatim excerpt of the page's pricing and terms text (visible text extracted from the HTML, whitespace collapsed); not the full page.
 
 The Pragmatic Programmer, 20th Anniversary Edition your journey to mastery by David Thomas and Andrew Hunt
-Please note: This title is not eligible for any sales, coupons, or other discounts. eBook Formats: PDF for desktop/tablets epub for Apple Books, e-readers mobi for Kindle readers Get all eBook formats here for (USD) $39.99 Add to Cart Paperback Formats: Order via Bookshop (U.S. Only) Please support indie bookstores! Find Find . indie bookstores in the U.S. indie bookstores around the world
+Please note: This title is not eligible for any sales, coupons, or other discounts. eBook Formats: PDF for desktop/tablets epub for Apple Books, e-readers mobi for Kindle readers Get all eBook formats here for $39.99 (USD) Add to Cart Paperback Formats: Order via Bookshop (U.S. Only) Please support indie bookstores! Find indie bookstores in the U.S. Find indie bookstores around the world.

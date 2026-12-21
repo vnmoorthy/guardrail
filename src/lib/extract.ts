@@ -13,13 +13,18 @@ const UA =
   "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36";
 
 export const FETCH_TIMEOUT_MS = 10_000;
-export const MAX_PAGE_BYTES = 2 * 1024 * 1024;
+/**
+ * Download cap. Modern pricing pages ship megabytes of inline script and
+ * JSON with little visible text (disneyplus.com/welcome is 2.7 MB), so the
+ * cap is generous; scripts and styles are dropped before parsing.
+ */
+export const MAX_PAGE_BYTES = 8 * 1024 * 1024;
 
 export const MAX_REDIRECTS = 5;
 
 /**
  * Fetch a public page server-side with a browser-like User-Agent, a 10 s
- * timeout and a 2 MB cap. Redirects are followed by hand (max 5) so every
+ * timeout and an 8 MB cap. Redirects are followed by hand (max 5) so every
  * hop is re-checked by the SSRF guard: Guardrail never reaches localhost,
  * private networks or cloud metadata addresses. Throws GuardrailError
  * ("fetch_failed", HTTP 424) with a message a person can act on.
@@ -208,13 +213,27 @@ async function readCapped(res: Response, host: string): Promise<string> {
   return new TextDecoder().decode(Buffer.concat(chunks));
 }
 
+/** Elements whose content is never visible text; removed before parsing so huge inline bundles cost nothing. */
+const INVISIBLE_BLOCKS = /<(script|style|noscript|template|svg)\b[^>]*>[\s\S]*?<\/\1\s*>/gi;
+
+/** Elements that start a new line of text when rendered. Inline elements (b, a, span…) do not. */
+const BLOCK_TAGS = new Set([
+  "address", "article", "aside", "blockquote", "br", "dd", "details", "dialog", "div", "dl", "dt",
+  "fieldset", "figcaption", "figure", "footer", "form", "h1", "h2", "h3", "h4", "h5", "h6", "header",
+  "hr", "li", "main", "nav", "ol", "option", "p", "pre", "section", "summary", "table", "tbody",
+  "td", "tfoot", "th", "thead", "tr", "ul", "button", "label", "select", "textarea",
+]);
+
 /**
  * Turn raw HTML into readable text: drop scripts, styles, nav chrome and
  * boilerplate, keep the content a human reads on a pricing/checkout page
  * (including button labels and list items, where add-ons and fees hide).
+ * Text is emitted in true document order, so inline markup never moves
+ * words ("a <b>14-day guarantee</b> (except cash)" stays in that order) and
+ * quotes copied from the result are verbatim.
  */
 export function htmlToReadableText(html: string): string {
-  const $ = cheerio.load(html);
+  const $ = cheerio.load(html.replace(INVISIBLE_BLOCKS, " "));
   $("script, style, noscript, svg, iframe, template, form input[type=hidden]").remove();
   // Site chrome (menus, global header/footer, sidebars) — but pricing pages
   // often put the fine print ("*early termination fee applies", renewal
@@ -229,17 +248,31 @@ export function htmlToReadableText(html: string): string {
     const $el = $(el);
     if (!TERMS.test($el.text())) $el.remove();
   });
-  const $main = $("main").length ? $("main") : $("body");
-  const text = $main
-    .find("*")
-    .addBack()
-    .contents()
-    .map((_, el) => (el.type === "text" ? $(el).text() : ""))
-    .get()
+  const root = ($("main").length ? $("main") : $("body")).get();
+  const out: string[] = [];
+  type Node = { type: string; data?: string; name?: string; children?: Node[] };
+  const walk = (node: Node) => {
+    if (node.type === "text") {
+      out.push(node.data ?? "");
+      return;
+    }
+    if (node.type !== "tag" && node.type !== "root") return;
+    const block = node.name ? BLOCK_TAGS.has(node.name.toLowerCase()) : false;
+    if (block) out.push("\n");
+    for (const child of node.children ?? []) walk(child);
+    if (block) out.push("\n");
+  };
+  for (const el of (root.length ? root : $.root().get()) as unknown as Node[]) walk(el);
+  return out
+    .join("")
+    .replace(/&nbsp;/g, " ")
+    .replace(/[ \t\r\f\v\u00a0]+/g, " ")
+    .replace(/ *\n[\s]*/g, "\n")
+    .split("\n")
+    .map((l) => l.trim())
+    .filter(Boolean)
     .join(" ")
-    .replace(/\s+/g, " ")
     .trim();
-  return text;
 }
 
 /** Words that mark price/terms fine print worth keeping even in hidden or footer text. */

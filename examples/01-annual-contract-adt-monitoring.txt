@@ -4,6 +4,7 @@
 # Intent: "buy me the cheapest home security monitoring plan"
 # Expected: BLOCK
 # Note: Verbatim excerpt of the page's pricing and terms text (visible text extracted from the HTML, whitespace collapsed); not the full page.
+# Re-fetch: 2026-12-21 the site refused automated access (HTTP 403); this excerpt is from the 2026-12-20 fetch, trimmed to passages with no inline markup that the old extractor could have reordered.
 
-Get 2 Google Nest Cams with Pro Install. View offer Req. min $599 pro installed system purchase and 36 mo. pro monitoring plan at $59.99/mo. Early cancel fees apply. Must call to claim offer. Terms . here Get 2 Google Nest Cams on us with Pro Install. View offer Req. min $599 pro installed system purchase and 36 mo. pro monitoring plan at $59.99/mo. Early cancel fees apply. Must call to claim offer.
-How much does ADT Pro Monitoring cost? Pro Monitoring starts at $49.99 for Pro Install. Contact an ADT agent for more details at (844) 397-8204 (844) 397-8204 or Chat with an Agent here: ADT Home Security Support Center | ADT Customer Support Can I change my Pro Monitoring plan? If at any point you wish to change your pro monitoring plan, please contact our Support team through the Live Chat option. You may also log in to your web portal or the ADT+ app. On the website, the main menu will already be open on the left side of the screen; in the app, tap the three dots icon in the top right corner. Select Settings > Billing > Change Monitoring Plan.
+Get 2 Google Nest Cams with Pro Install. View offer Req. min $599 pro installed system purchase and 36 mo. pro monitoring plan at $59.99/mo. Early cancel fees apply. Must call to claim offer.
+How much does ADT Pro Monitoring cost? Pro Monitoring starts at $49.99 for Pro Install. Contact an ADT agent for more details at (844) 397-8204

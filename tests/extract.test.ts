@@ -45,3 +45,26 @@ describe("htmlToReadableText keeps fine print", () => {
     expect(text).not.toContain("Open menu");
   });
 });
+
+describe("htmlToReadableText keeps document order (regression)", () => {
+  it("does not move inline text out of place", () => {
+    const text = htmlToReadableText("<p>We offer a <b>14-day guarantee</b> (except cash)</p>");
+    expect(text).toBe("We offer a 14-day guarantee (except cash)");
+  });
+  it("keeps nested inline runs and separates blocks", () => {
+    const html = `<main><div><span>Pro</span><p>Only <a href="#">$<b>19</b>/mo</a>, billed annually.</p></div><li>Cancel <i>anytime</i>.</li></main>`;
+    expect(htmlToReadableText(html)).toBe("Pro Only $19/mo, billed annually. Cancel anytime.");
+  });
+  it("drops megabytes of inline script before parsing", () => {
+    const big = "<script>" + "x".repeat(3_000_000) + "</script>";
+    const html = `<html><head>${big}<style>.a{}</style></head><body><main><p>Plan $7.99/month</p></main>${big}</body></html>`;
+    expect(htmlToReadableText(html)).toBe("Plan $7.99/month");
+  });
+});
+
+describe("download cap", () => {
+  it("is about 8 MB so script-heavy pages are not refused", async () => {
+    const { MAX_PAGE_BYTES } = await import("../src/lib/extract");
+    expect(MAX_PAGE_BYTES).toBe(8 * 1024 * 1024);
+  });
+});
