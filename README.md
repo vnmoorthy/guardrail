@@ -118,7 +118,7 @@ shows you why. (Checked live on Dec 20, 2026.)
 
 1. Open `chrome://extensions` and turn on **Developer mode**.
 2. **Load unpacked** → choose the `extension/` folder.
-3. Keep `npm run dev` running; the extension talks to `http://localhost:3000`.
+3. Keep Guardrail running (`npm start`); the extension talks to `http://localhost:3000`.
 
 What it does:
 
@@ -231,8 +231,10 @@ required", an up-front term, a top-up) count only when their quote is found on t
   5 wrong, 6 couldn't read** — 9 of the 14 readable pages (64%) right. The wrong ones were multi-plan
   pages (Linear, Vercel, Cloudflare read as usage-based; Mailchimp's 12-month discount read as a
   lock-in; GitHub's Enterprise trial applied to Team). These are the recorded numbers from that pass.
-  Fixes for the Mailchimp discount period and the GitHub trial-to-plan matching have since landed with
-  unit tests; the pass itself has not been re-run.
+  The causes were
+  then fixed, with unit tests. A recheck of just those five pages the same evening gave the right price and
+  billing period on all five, with no false lock-in; Vercel still got a mistaken "pre-selected add-on"
+  warning. The full pass has not been re-run.
 - The three saved examples (ADT, Coursera Plus, PragProg) match their expected verdict on every
   benchmark run below, but a saved example is easier than an arbitrary live page. Read the quotes,
   not only the stamp.
@@ -475,7 +477,8 @@ installer, the Claude Code hook and the fixes that followed were built with Clau
 Fireworks Nexus (Claude Opus 5.5 and Nexus Auto).
 
 **In the Claude desktop app, directly on Anthropic:** competitor research, simulated-shopper tests
-(AI-driven test personas, not real users) and code and security reviews.
+(AI-driven test personas, not real users), code and security reviews, the pitch deck and the
+storyboard.
 
 **At runtime**, the app calls Fireworks-hosted **GLM 5.3 Flash Ultra-fast**, falling back to
 **GLM 5.3 Flash** (see [Models](#models)).
