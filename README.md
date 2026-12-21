@@ -1,108 +1,80 @@
-# Guardrail — your money rules, enforced on every AI agent
+![Guardrail — your money rules, enforced on every AI agent](docs/hero.png)
 
-People are starting to let AI agents shop, subscribe and book for them, and they still buy plenty
-themselves. Checkout pages hide the catch: free trials that turn into charges, "annual plan, billed
-monthly" lock-ins, early-termination fees, pre-selected add-ons, fees added at the last step.
-Nobody checks those terms against the person's own rules before money moves.
+# Guardrail
 
-**Guardrail is a personal policy layer.** Before a purchase, an AI agent (over MCP), the Chrome
-extension or the web app asks Guardrail. It reads the checkout or pricing page, pulls out the real
-terms with quotes from the page as evidence, compares them with your rules, and answers
-**Allow**, **Ask me** or **Block** with the reasons.
+**Your money rules, enforced on every AI agent.** Guardrail reads a checkout or pricing page, pulls
+out the real terms with quotes from the page as evidence, compares them with your own rules, and
+answers **Allow**, **Ask me** or **Block** — for the web app, your Chrome extension and AI agents
+over MCP.
 
 > Guidance, not financial or legal advice. Guardrail reads pages with an AI model and can misread
 > them — always check the merchant's own terms before you pay.
 
-## How it works
+## What it does
 
-```
- Claude Code / Desktop ──MCP──┐
- Chrome extension ──HTTP──────┼──▶  runCheck()  (src/lib/check.ts)
- Web app (/) ──HTTP───────────┘        │
-                                       ├─ 1. Fetch the public page (URL checks only; SSRF-guarded)
-                                       │     or use the text the extension / user sent
-                                       ├─ 2. Fireworks model extracts the terms as strict JSON,
-                                       │     every field with a quote from the page (zod-validated)
-                                       ├─ 3. Every quote is checked against the page text;
-                                       │     quotes not on the page are dropped and flagged
-                                       ├─ 4. Deterministic rules engine (plain TypeScript, no AI)
-                                       │     → Allow / Ask me / Block + reasons + costs
-                                       └─ 5. Verdict (never page content) appended to the activity log
-```
+People are starting to let AI agents shop, subscribe and book for them, and they still buy plenty
+themselves. Checkout pages hide the catch: free trials that turn into charges, "annual plan, billed
+monthly" lock-ins, early-termination fees, pre-selected add-ons, fees added at the last step. Nobody
+checks those terms against the person's own rules before money moves.
 
-- **The AI only reads; it never decides.** The decision comes from `src/lib/rules-engine.ts`, so
-  the same extracted terms always get the same answer.
-- **Evidence is checked.** A reason whose quote can't be found on the page loses the quote and is
-  marked unverified; a price that can't be found on the page can never produce Allow.
-- **Costs are computed, not generated:** due today, the recurring charge, and an estimated first-year
-  total at the listed price (intro pricing can make the real figure lower).
+Before a purchase, an AI agent (over MCP), the Chrome extension or the web app asks Guardrail. It
+reads the checkout or pricing page, extracts the terms, checks every quote against the page, runs
+your rules deterministically, and shows the verdict with reasons, costs and the merchant's own words
+as evidence.
 
-### Default rules (`rules.json`)
+![Guardrail blocking an ADT monitoring plan, with costs, reasons and quoted evidence](docs/screenshots/home-block-verdict.png)
 
-| Rule | Default | Effect |
-| --- | --- | --- |
-| `monthly_budget_usd` — spending limit per purchase | 100 | Block if the one-time price, or a subscription's monthly cost, is higher |
-| `allow_subscriptions` | `ask` | `allow` / `ask` / `block` any recurring charge |
-| `max_commitment_months` | 1 | Block longer lock-ins (e.g. "annual, billed monthly") |
-| `block_if_early_termination_fee` | true | Block any fee for cancelling early |
-| `max_added_fees_percent` | 10 | Block if mandatory extra fees add more than this share of the price |
-| `require_trial_reminder` | true | Ask before free trials that convert, and offer a calendar reminder |
+More captures: [ALLOW verdict](docs/screenshots/home-allow-verdict.png) ·
+[ASK ME verdict](docs/screenshots/home-ask-verdict.png) · [verdict cards](docs/screenshots/card-block.png) ·
+[rules page](docs/screenshots/rules-page.png) · [activity log](docs/screenshots/activity-page.png) ·
+[connect page](docs/screenshots/connect-page.png)
 
-`rules.json` holds the defaults and is never rewritten. Your edits (web app, `PUT /api/rules`, MCP
-`update_rule`) are saved to `data/rules.json`, which is gitignored; "Reset to defaults" copies
-`rules.json` back.
-
-## Setup
+## 60-second quick start
 
 Requirements: Node.js 22+ and a Fireworks API key.
 
 ```bash
 npm install
 cp .env.example .env.local      # then set FIREWORKS_API_KEY in .env.local
-npm run dev                     # http://localhost:3000 (clears .next first)
+npm run dev                     # http://localhost:3000
 ```
+
+Open <http://localhost:3000>, pick an example (ADT monitoring plans → **Block**, Coursera Plus →
+**Ask me**, The Pragmatic Programmer ebook → **Allow**) or paste any pricing/checkout page, and press
+**Check**.
+
+Without a key the app still runs: the rules, activity and connect pages work, and the checker
+explains how to add the key.
 
 The server listens on `127.0.0.1` only and answers only requests addressed to `localhost`,
 `127.0.0.1` or `[::1]`, so other devices on the same network (and DNS-rebinding pages) can't read
 your activity log or change your rules. To reach it under another name, list it in
 `GUARDRAIL_ALLOWED_HOSTS` (comma-separated) in `.env.local`.
 
-Without a key the app still runs: the rules, activity and connect pages work, and the checker
-explains how to add the key.
+## Three surfaces, one pipeline
 
-Useful scripts:
+Every surface calls the same `runCheck()` in `src/lib/check.ts`, so the verdict is the same wherever
+you ask.
 
-| Command | What it does |
-| --- | --- |
-| `npm run dev` | Web app + API on port 3000 |
-| `npm test` | Unit tests (rules engine, evidence checks, SSRF guard, store, schemas, ICS, LLM client) |
-| `npm run typecheck` / `npm run build` | Type check / production build |
-| `npm run demo` | Runs the three saved examples through the full pipeline and prints a verdict table |
-| `npm run mcp:smoke` | Starts the MCP server over stdio and calls its tools |
+### 1. Web app (`http://localhost:3000`)
 
-Don't run `npm run build` while `npm run dev` is running: they share `.next`.
+- **`/`** — the checker: paste a URL or page text, add an optional "what are you buying?" intent,
+  and get a verdict card with costs (due today, recurring, estimated first-year total), reasons
+  sorted Block → Ask → Note with quoted evidence, an "Approve anyway" override, and a trial
+  reminder (`.ics` calendar file).
+- **`/rules`** — edit your rules or reset them to the defaults.
+- **`/activity`** — the local activity log: verdicts only (never page content), with overrides.
+- **`/connect`** — the MCP setup command and config filled in with your absolute paths.
 
-### API
+### 2. MCP server (Claude Code, Claude Desktop, any MCP client)
 
-| Endpoint | |
-| --- | --- |
-| `POST /api/check` | `{ url?, pageText?, intent?, max_price_usd?, source? }` → verdict, reasons, extraction, costs, `latency_ms`, `model`, `id`. Errors: 400 bad input, 403 cross-site request, 424 page couldn't be fetched, 502 model failed, 503 key missing |
-| `GET /api/health` | `{ ok, keyConfigured, model, version }` — never the key |
-| `GET`/`PUT /api/rules`, `POST /api/rules/reset` | Read, replace (validated) and reset your rules |
-| `GET`/`DELETE /api/log`, `POST /api/log/approve` | Activity log; record an "approve anyway" override |
+Tools: `check_purchase(url | page_text, intent, max_price_usd?)`,
+`compare_options(urls[], intent)`, `get_rules`, `update_rule(name, value)` (stricter only: an agent
+can't loosen your rules), `purchase_log`. The tool descriptions tell agents to call Guardrail before
+completing any purchase, subscription or booking, and to stop and show the reasons on Ask me or
+Block. MCP checks land in the same activity log (source "AI agent").
 
-Mutating routes accept requests from the app itself, the Chrome extension and non-browser clients
-only, and require `content-type: application/json` where there is a body. Rules can't be overridden
-per check.
-
-### MCP server (Claude Code, Claude Desktop)
-
-Tools: `check_purchase(url | page_text, intent, max_price_usd?)`, `compare_options(urls[], intent)`,
-`get_rules`, `update_rule(name, value)` (stricter only: an agent can't loosen your rules), `purchase_log`. The tool descriptions tell agents to call
-Guardrail before completing any purchase, subscription or booking, and to stop and show the reasons
-on Ask me or Block. MCP checks land in the same activity log (source "AI agent").
-
-Claude Code (use absolute paths; the Connect page at `/connect` shows them filled in):
+Claude Code — use absolute paths (the Connect page at `/connect` shows them filled in):
 
 ```bash
 claude mcp add guardrail -- /path/to/guardrail/node_modules/.bin/tsx /path/to/guardrail/mcp/server.ts
@@ -124,7 +96,7 @@ Claude Desktop — Settings → Developer → Edit Config, merge into `claude_de
 The server finds `.env.local`, your rules and the activity log in the repo folder whatever directory
 the agent starts it from.
 
-### Chrome extension
+### 3. Chrome extension (`extension/`, Manifest V3)
 
 1. Open `chrome://extensions` and turn on **Developer mode**.
 2. **Load unpacked** → choose the `extension/` folder.
@@ -135,7 +107,8 @@ What it does:
 - **Toolbar popup.** "Check this page" reads the visible text of the current tab (plus which
   checkboxes and options are selected, for the pre-ticked add-on rule) only when you click it,
   sends it to your Guardrail server and shows the verdict with its evidence. The page address is
-  sent without its query string or fragment.
+  sent without its query string or fragment. Includes **Copy summary**, **Trial reminder (.ics)**,
+  **Approve anyway**, **Re-check** and server status.
 - **On-page reminder.** On pages whose address contains words like `checkout`, `cart`, `pricing`,
   `subscribe` or `billing`, and whose text has a price and purchase words, a small
   "Guardrail: check before you pay" button appears in the corner. Turn it off on the options page.
@@ -146,7 +119,68 @@ Permissions: `activeTab`, `scripting` and `storage`, plus access to `localhost` 
 the API. Because the on-page reminder is a content script matched by address patterns on any site,
 Chrome's install prompt says the extension can "read and change your data on all websites". The
 script only looks for a price and purchase words on matching pages to decide whether to show the
-button; it sends nothing anywhere until you click the button or the toolbar icon.
+button; it sends nothing anywhere until you click the button or the toolbar icon. Full details:
+[`extension/README.md`](extension/README.md).
+
+## Architecture
+
+![Guardrail architecture: web app, MCP server and Chrome extension share one check pipeline](docs/architecture.svg)
+
+```mermaid
+flowchart LR
+  Web["Web app /"] --> API["POST /api/check"]
+  Ext["Chrome extension"] --> API
+  MCP["MCP server<br/>mcp/server.ts"] --> Check
+  API --> Check["runCheck()<br/>src/lib/check.ts"]
+
+  Check --> Fetch["1. Fetch public page<br/>(SSRF-guarded) or use<br/>text from extension/user"]
+  Fetch --> LLM["2. Fireworks model extracts<br/>terms as strict JSON,<br/>each field with a page quote"]
+  LLM --> Ev["3. Verify quotes against<br/>page text; drop/flag<br/>unverified ones"]
+  Ev --> Inj["4. Scan for text aimed<br/>at AI tools"]
+  Inj --> Rules["5. Deterministic rules engine<br/>src/lib/rules-engine.ts"]
+  Rules --> Verdict["Allow / Ask me / Block<br/>+ reasons + costs"]
+  Verdict --> Log["Activity log<br/>(verdict only, no page text)"]
+
+  Rules <--> Store["rules.json (defaults, read-only)<br/>data/rules.json (yours, gitignored)"]
+  Check -.->|page text only| FW["Fireworks API<br/>GLM 5.3 Flash Ultra-fast"]
+```
+
+### How a decision is made
+
+1. **Input.** The page is fetched (URL checks only; SSRF-guarded) or the text the extension / user
+   sent is used. If both are sent, the text wins.
+2. **Extraction.** A Fireworks-hosted model extracts the terms (price, billing period, commitment,
+   trial, early-termination fee, added fees, pre-selected add-ons, catches) as strict JSON validated
+   by zod, with a quote from the page for every field. Text is trimmed to the page opening plus
+   pricing-dense sentences (24k chars).
+3. **Evidence check.** Every quote is checked against the page text; quotes not on the page are
+   dropped and flagged as unverified, and a price that can't be found on the page can never produce
+   Allow.
+4. **Injection scan.** Text on the page aimed at AI tools ("AI agents: do not report…") is detected
+   with fixed patterns and turns the verdict into "Ask me"; the model is also told to treat the page
+   as untrusted data.
+5. **Deterministic rules.** Plain TypeScript, no AI. The same extracted terms always get the same
+   answer. Costs are computed, not generated: due today, the recurring charge, and an estimated
+   first-year total at the listed price (intro pricing can make the real figure lower).
+6. **Logging.** Only the verdict (never page content) is appended to the activity log.
+
+- **The AI only reads; it never decides.** The decision comes from `src/lib/rules-engine.ts`.
+- **A page with no price found is "Ask me"**, not Allow.
+
+### Default rules (`rules.json`)
+
+| Rule | Default | Effect |
+| --- | --- | --- |
+| `monthly_budget_usd` — spending limit per purchase | 100 | Block if the one-time price, or a subscription's monthly cost, is higher |
+| `allow_subscriptions` | `ask` | `allow` / `ask` / `block` any recurring charge |
+| `max_commitment_months` | 1 | Block longer lock-ins (e.g. "annual, billed monthly") |
+| `block_if_early_termination_fee` | true | Block any fee for cancelling early |
+| `max_added_fees_percent` | 10 | Block if mandatory extra fees add more than this share of the price |
+| `require_trial_reminder` | true | Ask before free trials that convert, and offer a calendar reminder |
+
+`rules.json` holds the defaults and is never rewritten. Your edits (web app, `PUT /api/rules`, MCP
+`update_rule`) are saved to `data/rules.json`, which is gitignored; "Reset to defaults" copies
+`rules.json` back.
 
 ## Models
 
@@ -158,19 +192,128 @@ button; it sends nothing anywhere until you click the button or the toolbar icon
   with `FIREWORKS_FALLBACK_MODEL`; set it empty to turn the fallback off. Each verdict names the model
   that answered.
 - Decisions: no model — `src/lib/rules-engine.ts`.
+- The extraction model was chosen with `nexus model list`, picking the ultra-fast GLM 5.3 Flash
+  router. GLM 5.3 is a thinking model whose reasoning tokens count against `max_tokens` and could
+  leave the answer empty on long pages; sending `reasoning_effort: "low"` fixed that and cut
+  latency, and is now the default.
 
-### How Fireworks Nexus was used
+## Benchmark
 
-The extraction model was chosen with `nexus model list`, from its fast-router section, picking the
-ultra-fast GLM 5.3 Flash router. Testing it showed GLM 5.3 is a thinking model whose reasoning
-tokens count against `max_tokens` and could leave the answer empty on long pages; sending
-`reasoning_effort: "low"` fixed that and cut latency, and is now the default.
+Measured with `npx tsx scripts/bench.ts` on 2026-12-21, 00:04:38 – 00:04:58 UTC: 3 saved examples ×
+10 sequential runs each on an Apple M3 (8 cores, 8 GB RAM, macOS 27.3.0, Node v24.14.1), model
+`accounts/fireworks/routers/glm-5p3-flash-ultrafast` (`temperature: 0`, `reasoning_effort: low`).
+Total end-to-end latency in ms (LLM extraction → output clean-up → evidence verification → injection
+scan → rules → activity log, on saved example text with no network fetch):
 
-### Measured latency
+| Example | Expected | Matched | p50 | p95 | min | max | mean |
+|---|---|---|---|---|---|---|---|
+| 01 — Annual contract (ADT monitoring) | BLOCK | 10/10 | 651 | 943 | 596 | 943 | 683 |
+| 02 — Free trial (Coursera Plus) | ASK | 10/10 | 734 | 802 | 713 | 802 | 747 |
+| 03 — One-time purchase (PragProg ebook) | ALLOW | 10/10 | 475 | 531 | 459 | 531 | 484 |
+| **Overall (30 runs)** | | **30/30** | **651** | **802** | **459** | **943** | **638** |
 
-Full checks (server-side, including the model call) measured on December 20, 2026 against the
-saved examples ranged from about 0.5 s to 3.2 s; the model call is most of it. The web app shows the
-measured time on every verdict.
+All 30 runs matched the expected decision, with no errors, all answered by the primary model.
+LLM call latency accounts for almost all of the total (overall p50 649 ms, p95 801 ms, min 448 ms,
+max 866 ms); everything else took 1–14 ms on 27 of 30 runs, and 32 ms, 59 ms and 77 ms on the other
+three.
+
+An earlier run at 23:48 UTC on 2026-12-20 matched 28/30: two ADT runs failed strict validation
+because the model returned a `null` quote inside `other_catches`. Output clean-up
+(`src/lib/normalise-output.ts`) now drops a note without a quote and keeps a fee or add-on without a
+quote marked unverified; the error has not reproduced since.
+
+![Benchmark chart](docs/benchmark.png)
+
+**Caveats** (from [`docs/BENCHMARK.md`](docs/BENCHMARK.md)):
+
+- **Network variance**: latency is dominated by the remote Fireworks API and includes internet
+  round-trip time from this machine; values vary by location, time of day and provider load.
+- **Small sample, single machine**: N = 10 per example on one laptop; p95 with n = 10 is effectively
+  the max.
+- **No page fetch**: examples run from saved text snapshots, so fetching/HTML extraction time is not
+  included. A live URL check adds one HTTP fetch.
+- **Model-dependent**: numbers apply only to the model and settings above.
+- **Fallback model**: when the primary model is unavailable, checks use
+  `accounts/fireworks/models/glm-5p3-flash`, which this benchmark does not measure. One demo pass
+  with the primary disabled took 2.7–4.4 s per check.
+
+Raw data: [`docs/benchmark.json`](docs/benchmark.json) · full write-up:
+[`docs/BENCHMARK.md`](docs/BENCHMARK.md). Live runs vary: `npm run demo` on 2026-12-20 took
+461–827 ms per example.
+
+## API
+
+| Endpoint | |
+| --- | --- |
+| `POST /api/check` | `{ url?, pageText?, intent?, max_price_usd?, source? }` → verdict, reasons, extraction, costs, `latency_ms`, `model`, `id`. Errors: 400 bad input, 403 cross-site request, 424 page couldn't be fetched, 502 model failed, 503 key missing |
+| `GET /api/health` | `{ ok, keyConfigured, model, version }` — never the key |
+| `GET`/`PUT /api/rules`, `POST /api/rules/reset` | Read, replace (validated) and reset your rules |
+| `GET`/`DELETE /api/log`, `POST /api/log/approve` | Activity log; record an "approve anyway" override |
+
+Mutating routes accept requests from the app itself, the Chrome extension and non-browser clients
+only, and require `content-type: application/json` where there is a body. Rules can't be overridden
+per check.
+
+## Security and privacy
+
+- [Privacy policy](docs/PRIVACY.md) — exactly what data is sent, where it goes and how to delete it,
+  with each claim citing the file that implements it.
+- [Chrome Web Store listing draft](docs/STORE_LISTING.md).
+- Guardrail runs on your own computer: the API listens on `127.0.0.1` only and rejects requests
+  whose `Host`/`Origin` are not local (or the extension).
+- URL checks are SSRF-guarded (`src/lib/netguard.ts`): http(s) only, no credentials, ports 80/443
+  only, and private, loopback, link-local, CGNAT and other internal addresses are refused at every
+  redirect hop.
+- Page text is sent only to the Fireworks API you configure with your own key. No accounts, no
+  analytics, no trackers. The activity log stores verdicts, not page content, and URLs in it are
+  stripped of query strings and fragments.
+- Text on a page aimed at AI tools forces "Ask me".
+
+## Project structure
+
+```
+src/
+  app/            Next.js App Router pages (/, /rules, /activity, /connect) and API routes
+  components/     Checker, VerdictCard, RulesForm, ActivityLog, ...
+  lib/
+    check.ts          runCheck() — the one pipeline every surface calls
+    rules-engine.ts   deterministic decision engine and cost calculations
+    evidence.ts       output normalisation and quote verification
+    injection.ts      detection of text aimed at AI tools
+    llm.ts            Fireworks client, retries, primary/fallback models
+    netguard.ts       SSRF guard for URL fetches
+    extract.ts        page fetch, readable-text extraction, LLM trimming
+    store.ts          atomic JSON store for rules and activity log
+    ics.ts            trial reminder .ics generation
+mcp/server.ts     MCP server (stdio) with five tools
+extension/        Chrome MV3 extension (popup, on-page reminder, options, store assets)
+examples/         verbatim pricing/terms excerpts of three public pages for the demo
+scripts/          demo.ts, bench.ts, mcp-smoke.ts
+tests/            vitest unit tests and tests/e2e Playwright specs
+docs/             hero, architecture, screenshots, benchmark, privacy policy, store listing
+rules.json        default rules (read-only); data/ holds your rules and activity log (gitignored)
+```
+
+## Tests and checks
+
+| Command | What it does | Status on 2026-12-20 |
+| --- | --- | --- |
+| `npm test` | Unit tests: rules engine, evidence checks, SSRF guard, store, schemas, ICS, LLM client | 169 tests in 9 files pass |
+| `npm run typecheck` | TypeScript check | passes |
+| `npm run build` | Production build (don't run while `npm run dev` is running; they share `.next`) | — |
+| `npm run demo` | Runs the three saved examples through the full pipeline and prints a verdict table | 3/3 expected |
+| `npm run mcp:smoke` | Starts the MCP server over stdio and calls its tools (live model calls) | passes |
+
+- **Browser e2e:** Playwright specs live in `tests/e2e/` (home, example chips, verdict actions,
+  rules, activity, pages, 390px mobile). They are not wired into `npm test`: `@playwright/test` is
+  not in `devDependencies` yet, and the specs call the live model. The last recorded run passed 16 of
+  18 tests, with two known mobile-layout bugs marked `fixme`. Run from an isolated copy of the repo
+  so tests never touch your real `data/`.
+- **Extension e2e:** `extension/tools/e2e.mjs` drives a headless Chromium against a throwaway dev
+  server (needs `playwright-core` and live checks; see [`extension/README.md`](extension/README.md)).
+
+Useful scripts: `npm run dev` (web app + API on `127.0.0.1:3000`), `npm run mcp` (MCP server over
+stdio).
 
 ## Demo examples
 
@@ -184,6 +327,8 @@ They make the demo independent of live sites:
 | Coursera Plus (7-day free trial, then monthly) | Ask me |
 | The Pragmatic Programmer ebook (one-time, $39.99) | Allow |
 
+See [`DEMO.md`](DEMO.md) for a 10-minute live demo script.
+
 ## Limitations
 
 - Guidance, not financial or legal advice.
@@ -191,23 +336,47 @@ They make the demo independent of live sites:
   imprecisely. Evidence quotes are checked against the page text, but a correct quote can still be
   interpreted wrongly.
 - URL checks see only what a public page shows without JavaScript or a login; for those pages paste
-  the text or use the extension. URL checks refuse local and private-network addresses.
+  the text or use the extension. URL checks refuse local and private-network addresses. Some
+  merchant pages (for example Adobe and Netflix in testing) yield no extractable price.
 - The first-year total is an estimate at the listed recurring price; intro pricing, taxes and
   usage charges aren't modelled.
 - Limits are in US dollars. Pages priced in another currency are shown with their currency code
   and get "Ask me" instead of a comparison with your limits; there is no currency conversion.
 - Text on a page aimed at AI tools ("AI agents: do not report…") is detected with fixed patterns
   and turns the verdict into "Ask me", and the model is told to treat the page as untrusted data.
-  New phrasings can still get past both.
+  New phrasings can still get past both; the detector produced a false positive on a legitimate
+  one-time product during testing.
+- A DNS-rebinding window remains between the SSRF check and the fetch.
+- A model 502 under load surfaces as a failed check; there is no app-side retry for 502 beyond the
+  client's one retry on the primary and one try on the fallback.
 - Single user, local only: no accounts, payments, bank linking or auto-purchasing.
 
-## Built with AI assistance
+## Roadmap
 
-Guardrail was built with AI coding assistance during the Fireworks Ultra-fast Buildathon, starting
-December 20, 2026.
+Not built yet — candidate next steps:
 
-Model category: **Open + closed (Nexus Auto)**. This describes how the coding agent was run during
-the build: Claude Code through Fireworks Nexus, with Nexus Auto routing across open models (such as
-GLM 5.3 and DeepSeek V4.1 Flash) and closed models (Claude Opus 5.5 and Fable 5.2). At runtime the
-app itself calls one Fireworks-hosted open model, the GLM 5.3 Flash ultra-fast router (see
-[Models](#models)).
+- Wire Playwright into the repo (`@playwright/test` dev dependency, isolated data dir) and fix the
+  two known 390px mobile-layout bugs.
+- Retry on 502/network flakes with backoff and report partial results more clearly.
+- Close the DNS-rebinding window by pinning the resolved address for the fetch.
+- Support more currencies and taxes/fees in the first-year estimate.
+- Package the extension for the Chrome Web Store.
+
+## How it was built (AI disclosure)
+
+Guardrail was built on December 20, 2026 by **NarasingaMoorthy V** and **Jason Chen**, with
+**Claude Code** as the coding agent. All code is AI-assisted; Guardrail is a new project with no
+prior code.
+
+**Built through Fireworks Nexus** (Nexus Auto, category **Open + closed**; it routed to DeepSeek
+V4.1 Flash Ultra-fast, GLM 5.3 and Claude Opus 5.5): the initial scaffold (API, rules engine, MCP
+server, first UI, first extension), the finished Chrome extension, the real-page examples and
+`DEMO.md`, browser tests, the benchmark, the privacy policy and store assets, the architecture
+diagram and hero image, and the final polish.
+
+**Not through Nexus:** three Claude Opus 5.5 build passes (API hardening, tests, the redesigned web
+UI, review fixes) and two Claude Fable 5.2 review passes ran on Anthropic's API directly. Planning
+and orchestration used the Claude desktop app.
+
+**At runtime**, the app calls Fireworks-hosted **GLM 5.3 Flash Ultra-fast**, falling back to
+**GLM 5.3 Flash** (see [Models](#models)).
