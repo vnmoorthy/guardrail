@@ -112,11 +112,82 @@ export async function saveRules(rules: Rules): Promise<Rules> {
   return valid;
 }
 
+/**
+ * Back to the defaults. Store lists and the agent pause are kept: they are the
+ * user's own lists, not thresholds, and dropping the pause would loosen it.
+ */
 export async function resetRules(): Promise<Rules> {
-  return saveRules(await loadDefaultRules());
+  const defaults = await loadDefaultRules();
+  return exclusive(rulesPath(), async () => {
+    const current = await loadRules();
+    const next = RulesSchema.parse({ ...defaults, ...pickKept(current) });
+    await writeJsonAtomic(rulesPath(), next);
+    return next;
+  });
 }
 
-export const RULE_NAMES = Object.keys(DEFAULT_RULES) as (keyof Rules)[];
+function pickKept(r: Rules): Partial<Rules> {
+  const out: Partial<Rules> = {};
+  if (r.blocked_stores?.length) out.blocked_stores = r.blocked_stores;
+  if (r.trusted_stores?.length) out.trusted_stores = r.trusted_stores;
+  if (r.agent_purchases_paused) out.agent_purchases_paused = true;
+  return out;
+}
+
+/**
+ * Read-modify-write the saved rules under the lock, so a store added from the
+ * Activity page and an agent's pause can't overwrite each other.
+ */
+export async function mutateRules(fn: (current: Rules) => Rules): Promise<Rules> {
+  return exclusive(rulesPath(), async () => {
+    const next = RulesSchema.parse(fn(await loadRules()));
+    await writeJsonAtomic(rulesPath(), next);
+    return next;
+  });
+}
+
+/** Spending-control rules: optional in saved files, absent = off / empty. */
+export const CONTROL_RULE_NAMES = [
+  "monthly_total_usd",
+  "blocked_stores",
+  "trusted_stores",
+  "agent_purchases_paused",
+] as const;
+
+export const RULE_NAMES = [...Object.keys(DEFAULT_RULES), ...CONTROL_RULE_NAMES] as (keyof Rules)[];
+
+/**
+ * isStricterOrEqual for every rule, the spending controls included: a lower
+ * (or newly set) monthly total, more blocked stores, fewer trusted stores and
+ * pausing are stricter; the reverse loosens.
+ */
+export function isStricterOrEqualRule<K extends keyof Rules>(name: K, before: Rules[K], after: Rules[K]): boolean {
+  switch (name) {
+    case "monthly_total_usd": {
+      const b = (before as number | null | undefined) ?? null;
+      const a = (after as number | null | undefined) ?? null;
+      if (a === null) return b === null;
+      return b === null || a <= b;
+    }
+    case "blocked_stores": {
+      const a = new Set((after as string[] | undefined) ?? []);
+      return ((before as string[] | undefined) ?? []).every((d) => a.has(d));
+    }
+    case "trusted_stores": {
+      const b = new Set((before as string[] | undefined) ?? []);
+      return ((after as string[] | undefined) ?? []).every((d) => b.has(d));
+    }
+    case "agent_purchases_paused":
+      return Boolean(after) || !before;
+    default:
+      return isStricterOrEqual(name, before, after);
+  }
+}
+
+/** True when every rule in `after` is as strict as in `before` (absent controls count as off/empty). */
+export function onlyTightens(before: Rules, after: Rules): boolean {
+  return RULE_NAMES.every((k) => isStricterOrEqualRule(k, before[k], after[k]));
+}
 
 /**
  * Change one rule. With `stricterOnly` (used for AI agents over MCP) a change
@@ -135,6 +206,7 @@ export async function updateRule(
   }
   const rules = await loadRules();
   const parsed = RulesSchema.safeParse({ ...rules, [name]: value });
+  // (Store lists go through the add/remove endpoints, which normalise domains.)
   if (!parsed.success) {
     throw new GuardrailError(
       "bad_input",
@@ -142,7 +214,7 @@ export async function updateRule(
     );
   }
   const key = name as keyof Rules;
-  if (opts.stricterOnly && !isStricterOrEqual(key, rules[key], parsed.data[key])) {
+  if (opts.stricterOnly && !isStricterOrEqualRule(key, rules[key], parsed.data[key])) {
     throw new GuardrailError(
       "forbidden",
       `Agents can only make rules stricter. Changing ${name} from ${JSON.stringify(rules[key])} to ${JSON.stringify(parsed.data[key])} would loosen it, so ask the user to change it themselves on the Rules page (http://localhost:3000/rules).`
@@ -170,6 +242,8 @@ export const LogEntrySchema = z.object({
   model: z.string().nullable(),
   /** For overrides: the id of the check the user approved anyway. */
   override_of: z.string().nullable(),
+  /** Checks only: when the user said "I bought this" (ISO time); absent/null = not confirmed. */
+  purchased_at: z.string().nullable().optional(),
 });
 export type LogEntry = z.infer<typeof LogEntrySchema>;
 
@@ -202,7 +276,48 @@ function newEntry(entry: NewLogEntry): LogEntry {
 async function appendUnlocked(full: LogEntry): Promise<void> {
   const log = await readLog();
   log.push(full);
-  await writeJsonAtomic(logPath(), log.slice(-MAX_LOG_ENTRIES));
+  await writeJsonAtomic(logPath(), trimLog(log));
+}
+
+/** Confirmed purchases this recent are kept past the size cap: the monthly total and "bought before" need them. */
+const KEEP_CONFIRMED_DAYS = 62;
+
+/**
+ * Keep the newest MAX_LOG_ENTRIES entries, but never drop a purchase confirmed
+ * in the last KEEP_CONFIRMED_DAYS days (older entries go first instead).
+ */
+export function trimLog(log: LogEntry[], now = new Date()): LogEntry[] {
+  if (log.length <= MAX_LOG_ENTRIES) return log;
+  const cutoff = now.getTime() - KEEP_CONFIRMED_DAYS * 86_400_000;
+  const keep = (e: LogEntry) => Boolean(e.purchased_at && Date.parse(e.purchased_at) >= cutoff);
+  let excess = log.length - MAX_LOG_ENTRIES;
+  return log.filter((e) => {
+    if (excess > 0 && !keep(e)) {
+      excess--;
+      return false;
+    }
+    return true;
+  });
+}
+
+/**
+ * "I bought this" (bought = true) or undo (false) on a check. Only the user
+ * may do this (the API route enforces it); it records nothing but the time.
+ */
+export async function markPurchased(checkId: string, bought: boolean, now = new Date()): Promise<LogEntry> {
+  return exclusive(logPath(), async () => {
+    const log = await readLog();
+    const i = log.findIndex((e) => e.id === checkId && e.kind === "check");
+    if (i === -1) {
+      throw new GuardrailError("bad_input", "That check isn't in the activity log any more.");
+    }
+    const entry = log[i];
+    if (bought && entry.purchased_at) return entry;
+    const next: LogEntry = { ...entry, purchased_at: bought ? now.toISOString() : null };
+    log[i] = next;
+    await writeJsonAtomic(logPath(), log);
+    return next;
+  });
 }
 
 export async function appendLog(entry: NewLogEntry): Promise<LogEntry> {
@@ -240,6 +355,7 @@ export async function approveOverride(
       source,
       override_of: checkId,
       latency_ms: null,
+      purchased_at: null,
     });
     await appendUnlocked(full);
     return full;

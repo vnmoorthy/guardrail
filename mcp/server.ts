@@ -12,10 +12,11 @@ import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
 import { z } from "zod";
 import { runCheck } from "../src/lib/check";
+import { normaliseStore, precheck } from "../src/lib/controls";
 import { formatResult, money } from "../src/lib/mcp-format";
 import { ensureEnv } from "../src/lib/env";
-import { RULE_NAMES, loadRules, readLog, updateRule } from "../src/lib/store";
-import type { CheckResult } from "../src/lib/types";
+import { RULE_NAMES, loadRules, mutateRules, readLog, updateRule } from "../src/lib/store";
+import type { CheckRequest, CheckResult } from "../src/lib/types";
 import { GUARDRAIL_VERSION } from "../src/lib/version";
 
 // Share rules.json, data/ and .env.local with the web app, whatever working
@@ -27,6 +28,11 @@ process.env.GUARDRAIL_HOME ??= path.resolve(
 ensureEnv();
 
 const server = new McpServer({ name: "guardrail", version: GUARDRAIL_VERSION });
+
+/** Every agent check: paused agents and blocked stores stop before any page fetch or model call. */
+async function agentCheck(req: CheckRequest): Promise<CheckResult> {
+  return (await precheck(req, { source: "mcp" })) ?? (await runCheck(req, { source: "mcp" }));
+}
 
 const STOP_INSTRUCTION =
   "Call this BEFORE completing any purchase, subscription or booking. " +
@@ -74,10 +80,7 @@ server.registerTool(
   async ({ url, page_text, intent, max_price_usd }) => {
     if (!url && !page_text) return failure(new Error("Provide url or page_text."));
     try {
-      const result = await runCheck(
-        { url, pageText: page_text, intent, max_price_usd },
-        { source: "mcp" }
-      );
+      const result = await agentCheck({ url, pageText: page_text, intent, max_price_usd });
       return { content: [{ type: "text", text: formatResult(result) }] };
     } catch (err) {
       return failure(err);
@@ -102,7 +105,7 @@ server.registerTool(
   },
   async ({ urls, intent }) => {
     const settled = await Promise.allSettled(
-      urls.map((url) => runCheck({ url, intent }, { source: "mcp" }))
+      urls.map((url) => agentCheck({ url, intent }))
     );
     const ok: CheckResult[] = [];
     const lines: string[] = [];
@@ -155,15 +158,24 @@ server.registerTool(
       "Agents can only tighten rules (lower limits, stricter subscription policy, turn protections on); a change that would " +
       "loosen a rule is refused — the user changes those on the Rules page. Names: monthly_budget_usd (number: spending limit per purchase, or per month for a subscription), allow_subscriptions ('allow'|'ask'|'block'), " +
       "max_commitment_months (integer), block_if_early_termination_fee (boolean), " +
-      "max_added_fees_percent (0–100), require_trial_reminder (boolean).",
+      "max_added_fees_percent (0–100), require_trial_reminder (boolean), " +
+      "monthly_total_usd (number: cap on this month's purchases the user confirmed; set or lower only), " +
+      "blocked_stores (array of domains; add only), trusted_stores (array of domains; remove only), " +
+      "agent_purchases_paused (true only: agents can pause, never resume).",
     inputSchema: {
       name: z.enum(RULE_NAMES as [string, ...string[]]).describe("Rule name"),
-      value: z.union([z.number(), z.string(), z.boolean()]).describe("New value for the rule"),
+      value: z
+        .union([z.number(), z.string(), z.boolean(), z.array(z.string()).max(100), z.null()])
+        .describe("New value for the rule"),
     },
   },
   async ({ name, value }) => {
     try {
-      const rules = await updateRule(name, value, { stricterOnly: true });
+      const v =
+        (name === "blocked_stores" || name === "trusted_stores") && Array.isArray(value)
+          ? [...new Set(value.map(normaliseStore))].sort()
+          : value;
+      const rules = await updateRule(name, v, { stricterOnly: true });
       return {
         content: [{ type: "text", text: `Updated ${name}. Rules now:\n${JSON.stringify(rules, null, 2)}` }],
       };
@@ -177,6 +189,33 @@ server.registerTool(
         ],
         isError: true,
       };
+    }
+  }
+);
+
+server.registerTool(
+  "pause_agent_purchases",
+  {
+    title: "Pause all agent purchases",
+    description:
+      "Turns on the user's pause: while it is on, every check_purchase and compare_options answer is BLOCK. " +
+      "Use it when the user asks you to stop buying. Agents can pause but never resume; only the user can turn " +
+      "agent buying back on, on the Rules page.",
+    inputSchema: {},
+  },
+  async () => {
+    try {
+      await mutateRules((r) => ({ ...r, agent_purchases_paused: true }));
+      return {
+        content: [
+          {
+            type: "text",
+            text: "Agent purchases are paused. Every purchase check now returns BLOCK until the user turns agent buying back on in Guardrail.",
+          },
+        ],
+      };
+    } catch (err) {
+      return failure(err);
     }
   }
 );
@@ -199,6 +238,7 @@ server.registerTool(
               [
                 e.timestamp,
                 e.kind === "override" ? `APPROVED ANYWAY (was ${e.decision})` : e.decision,
+                e.purchased_at ? `user confirmed buying ${e.purchased_at}` : "",
                 e.source,
                 e.site ?? "pasted text",
                 e.price_today !== null ? money(e.price_today, e.currency ?? "USD") : "",

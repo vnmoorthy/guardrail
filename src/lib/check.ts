@@ -1,3 +1,4 @@
+import { applyControls } from "./controls";
 import { ensureEnv } from "./env";
 import { GuardrailError, isGuardrailError } from "./errors";
 import { fetchPage, htmlToReadableText, trimForLlm } from "./extract";
@@ -116,6 +117,12 @@ export async function runCheck(
     if (decision === "ALLOW") decision = "ASK";
   }
   const costs = computeCosts(extraction);
+  // Spending controls (monthly total, stores, bought before): src/lib/controls.ts.
+  try {
+    ({ decision, reasons } = await applyControls({ decision, reasons, costs, url: req.url }));
+  } catch {
+    console.error("Guardrail: could not apply spending controls");
+  }
   const latency_ms = Date.now() - start;
   const site = fromAgent ? AGENT_TEXT_LABEL : hostOf(req.url);
   const url = fromAgent ? undefined : req.url;

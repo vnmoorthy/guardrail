@@ -1,5 +1,6 @@
 import { assertTrustedRequest, describeIssues, readJson } from "@/lib/api";
 import { runCheck } from "@/lib/check";
+import { precheck } from "@/lib/controls";
 import { GuardrailError, errorResponse } from "@/lib/errors";
 import { CheckRequestSchema } from "@/lib/types";
 
@@ -19,7 +20,8 @@ export async function POST(request: Request) {
     if (!parsed.success) {
       throw new GuardrailError("bad_input", describeIssues(parsed.error.issues));
     }
-    return Response.json(await runCheck(parsed.data));
+    // Blocked stores stop here, before the page is fetched or the model called.
+    return Response.json((await precheck(parsed.data)) ?? (await runCheck(parsed.data)));
   } catch (err) {
     return errorResponse(err);
   }
