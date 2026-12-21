@@ -111,7 +111,7 @@ const Guardrail = (() => {
 
   const api = {
     health: (base) => request(base, "/api/health", { timeoutMs: 5000 }),
-    check: (base, body) => request(base, "/api/check", { method: "POST", body, timeoutMs: 60000 }),
+    check: (base, body) => request(base, "/api/check", { method: "POST", body, timeoutMs: 90000 }),
     approve: (base, id) =>
       request(base, "/api/log/approve", { method: "POST", body: { id, source: "extension" }, timeoutMs: 10000 }),
   };

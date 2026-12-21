@@ -140,3 +140,14 @@ Known limits:
 - AI-directed text in phrasings that both the patterns and the model miss can still get through.
 
 Left for a person: F30 (extension in a real Chrome window), and clearing the activity log before the demo (DEMO.md Step 0); it holds test entries from this iteration too. Rules are at their defaults.
+
+### Same iteration, 16:10 PST — F33 and F34
+
+- F33: after the primary model's retry fails (429, 5xx, timeout, unusable answer), or at once on 403/404, one attempt goes to `accounts/fireworks/models/glm-5p3-flash` (ID confirmed with a live call; `FIREWORKS_FALLBACK_MODEL`, empty = off). The result and log name the model that answered. Verified live with a nonexistent primary: demo 3/3 in 2.7–4.4 s. `/api/health` still reports the configured primary. The extension's check timeout is now 90 s because three 25 s attempts can exceed the old 60 s.
+- F34: `src/lib/normalise-output.ts` cleans the model output before validation. Deviation from the item: only notes (`other_catches`) are dropped when the quote is missing; fees and add-ons are kept and flagged unverified, because dropping them could hide a reason to block.
+- Benchmark re-run (N=10): 30/30, p50 581 ms, p95 941 ms. BENCHMARK.md, json and png updated; the earlier 28/30 run is still described.
+- 169 unit tests, typecheck and build pass.
+
+Only this iteration's files were committed; other lanes' untracked files were left alone.
+
+ALL_DONE

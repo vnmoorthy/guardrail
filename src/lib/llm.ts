@@ -1,5 +1,6 @@
 import { GuardrailError } from "./errors";
 import { AI_TEXT_CATCH } from "./injection";
+import { normaliseModelOutput } from "./normalise-output";
 import { ExtractionSchema, type Extraction } from "./types";
 
 const FIREWORKS_URL = "https://api.fireworks.ai/inference/v1/chat/completions";
@@ -13,6 +14,17 @@ export const LLM_TIMEOUT_MS = 25_000;
 export function resolveModel(id = process.env.FIREWORKS_MODEL): string {
   const raw = (id ?? "").trim() || "glm-5p3-flash-ultrafast";
   return raw.includes("/") ? raw : `accounts/fireworks/routers/${raw}`;
+}
+
+/**
+ * Model used when the primary one is unavailable or keeps failing. Default:
+ * GLM 5.3 Flash on Fireworks' standard serving. Set FIREWORKS_FALLBACK_MODEL
+ * to "" to turn the fallback off.
+ */
+export function resolveFallbackModel(id = process.env.FIREWORKS_FALLBACK_MODEL): string | null {
+  const raw = (id ?? "glm-5p3-flash").trim();
+  if (!raw) return null;
+  return raw.includes("/") ? raw : `accounts/fireworks/models/${raw}`;
 }
 
 /**
@@ -78,6 +90,13 @@ function stripFences(s: string): string {
 /** Errors worth one retry: timeouts, 429/5xx, malformed or invalid JSON. */
 class RetryableError extends Error {}
 
+/** This model can't be used (403/404): retrying it is pointless, another model may work. */
+class ModelUnavailableError extends Error {
+  constructor(readonly status: number) {
+    super(`Fireworks API answered HTTP ${status}`);
+  }
+}
+
 async function callOnce(
   pageText: string,
   intent: string | undefined,
@@ -121,12 +140,8 @@ async function callOnce(
     );
   }
 
-  if (res.status === 401 || res.status === 403) {
-    throw new GuardrailError(
-      "key_missing",
-      "Fireworks rejected the API key. Check FIREWORKS_API_KEY in .env.local and restart the server."
-    );
-  }
+  if (res.status === 401) throw rejectedKey();
+  if (res.status === 403 || res.status === 404) throw new ModelUnavailableError(res.status);
   if (!res.ok) {
     const msg = `Fireworks API answered HTTP ${res.status}`;
     if (res.status === 429 || res.status >= 500) throw new RetryableError(msg);
@@ -152,7 +167,7 @@ async function callOnce(
   } catch {
     throw new RetryableError("the model returned malformed JSON");
   }
-  const parsed = ExtractionSchema.safeParse(data);
+  const parsed = ExtractionSchema.safeParse(normaliseModelOutput(data));
   if (!parsed.success) {
     throw new RetryableError(
       `the model's answer failed validation (${parsed.error.issues
@@ -164,9 +179,18 @@ async function callOnce(
   return parsed.data;
 }
 
+function rejectedKey(): GuardrailError {
+  return new GuardrailError(
+    "key_missing",
+    "Fireworks rejected the API key. Check FIREWORKS_API_KEY in .env.local and restart the server."
+  );
+}
+
 /**
- * Extract structured terms with strict zod validation and one retry
- * (timeouts, rate limits and the occasional malformed answer).
+ * Extract structured terms with strict zod validation. The primary model gets
+ * one retry (timeouts, rate limits, 5xx, malformed answers); if it still fails,
+ * or isn't available at all, the fallback model gets one attempt. `model` in
+ * the result is the one that actually answered.
  */
 export async function extractTerms(
   pageText: string,
@@ -178,18 +202,25 @@ export async function extractTerms(
       "Guardrail isn't connected to its AI model yet. Add FIREWORKS_API_KEY to .env.local and restart the server."
     );
   }
-  const model = resolveModel();
+  const primary = resolveModel();
+  const fallback = resolveFallbackModel();
+  const attempts = [primary, primary, ...(fallback && fallback !== primary ? [fallback] : [])];
   const start = Date.now();
+  const unavailable = new Map<string, number>();
   let lastProblem = "";
-  for (let attempt = 0; attempt < 2; attempt++) {
+  for (const model of attempts) {
+    if (unavailable.has(model)) continue;
     try {
       const extraction = await callOnce(pageText, intent, model);
       return { extraction, model, latency_ms: Date.now() - start };
     } catch (err) {
-      if (!(err instanceof RetryableError)) throw err;
+      if (err instanceof ModelUnavailableError) unavailable.set(model, err.status);
+      else if (!(err instanceof RetryableError)) throw err;
       lastProblem = err.message;
     }
   }
+  // Every model refused with 403: the key itself has no access.
+  if (attempts.every((m) => unavailable.get(m) === 403)) throw rejectedKey();
   throw new GuardrailError(
     "llm_failed",
     `Couldn't read the terms on this page: ${lastProblem}. Try again, or paste just the pricing section.`

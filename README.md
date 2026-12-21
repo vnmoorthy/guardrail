@@ -153,6 +153,10 @@ button; it sends nothing anywhere until you click the button or the toolbar icon
 - Term extraction: `accounts/fireworks/routers/glm-5p3-flash-ultrafast` on Fireworks
   (OpenAI-compatible chat completions, JSON mode, temperature 0, `reasoning_effort: "low"`,
   25 s timeout, one retry). Override with `FIREWORKS_MODEL` in `.env.local`.
+- Fallback: if that model is unavailable (403/404) or still fails after its retry (429, 5xx, timeout,
+  unusable answer), the check is tried once with `accounts/fireworks/models/glm-5p3-flash`. Override
+  with `FIREWORKS_FALLBACK_MODEL`; set it empty to turn the fallback off. Each verdict names the model
+  that answered.
 - Decisions: no model — `src/lib/rules-engine.ts`.
 
 ### How Fireworks Nexus was used
