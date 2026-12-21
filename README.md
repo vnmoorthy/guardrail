@@ -136,6 +136,15 @@ script only looks for a price and purchase words on matching pages to decide whe
 button; it sends nothing anywhere until you click the button or the toolbar icon. Full details:
 [`extension/README.md`](extension/README.md).
 
+### Enforce (experimental)
+
+**Enforce (experimental)** is an optional Claude Code PreToolUse hook that can stop a purchase
+action before it runs. It is experimental and works with Claude Code only. It recognises purchases
+by the wording of the action (for example "Buy now", "Place order" or "Subscribe"), so actions
+worded differently are not caught. It was tried with a live Claude Code session against a fake
+shop on Dec 20, 2026: an unchecked purchase click was stopped. Install steps and limits are in
+[`hooks/README.md`](hooks/README.md).
+
 ## Architecture
 
 ![Guardrail architecture: web app, MCP server and Chrome extension share one check pipeline](docs/architecture.svg)

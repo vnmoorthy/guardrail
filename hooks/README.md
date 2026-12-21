@@ -33,8 +33,10 @@ from the Guardrail folder (`GUARDRAIL_HOME`, else the repo this hook lives in):
   the most recent agent check overall is used.
 - **Denied** with the official `hookSpecificOutput` / `permissionDecision:
   "deny"` format otherwise: paused agent buying, `BLOCK`, `ASK` without an
-  approval, no fresh check, a check for another store, or missing/unreadable
-  Guardrail data (fail closed for purchase actions only).
+  approval, no fresh check, a check for another store, or an unreadable
+  `rules.json` or missing/unreadable activity log (fail closed for purchase
+  actions only). A missing `rules.json` is the normal new-user state: defaults
+  apply, nothing is paused, and an ALLOW is not denied for it.
 - Everything else exits 0 with **no output**, so Claude Code's normal
   permission flow runs unchanged.
 

@@ -234,21 +234,33 @@ function readJson(file) {
   return JSON.parse(fs.readFileSync(file, "utf8"));
 }
 
+const NEXT_STEP =
+  'Call check_purchase first, or show the user the Guardrail verdict and wait for them to press "Approve anyway" in Guardrail.';
+
 function evaluate({ store }) {
   const home = guardrailHome();
   const rulesPath = path.join(home, "data", "rules.json");
   const logPath = path.join(home, "data", "activity_log.json");
+  const forStore = store ? ` for ${store}` : "";
 
-  let rules;
+  // A missing rules.json is the normal new-user state: defaults apply and
+  // nothing is paused. A file that exists but can't be parsed still fails closed.
+  let rules = {};
   try {
     rules = readJson(rulesPath);
     if (!rules || typeof rules !== "object" || Array.isArray(rules)) throw new Error("not an object");
-  } catch {
-    return deny("Guardrail's rules data is missing or unreadable, so this purchase can't be verified. Call check_purchase first, or show the user the Guardrail verdict and stop.");
+  } catch (err) {
+    if (err && err.code === "ENOENT") {
+      rules = {};
+    } else {
+      return deny(`Guardrail's rules data${forStore} is unreadable, so this purchase can't be verified. ${NEXT_STEP}`);
+    }
   }
 
   if (rules.agent_purchases_paused === true) {
-    return deny("Guardrail: agent purchases are paused. Do not complete this purchase — tell the user that agent buying is paused in Guardrail.");
+    return deny(
+      `Guardrail: agent purchases are paused${forStore}. Do not complete this purchase — tell the user that agent buying is paused in Guardrail. ${NEXT_STEP}`
+    );
   }
 
   let log;
@@ -256,7 +268,7 @@ function evaluate({ store }) {
     log = readJson(logPath);
     if (!Array.isArray(log)) throw new Error("not an array");
   } catch {
-    return deny("Guardrail's activity log is missing or unreadable, so this purchase can't be verified. Call check_purchase first, or show the user the Guardrail verdict and stop.");
+    return deny(`Guardrail's activity log${forStore} is missing or unreadable, so this purchase can't be verified. ${NEXT_STEP}`);
   }
 
   const now = Date.now();
@@ -274,21 +286,19 @@ function evaluate({ store }) {
   if (store) {
     const forStore = fresh.filter(({ e }) => storeOfEntry(e) === store);
     if (forStore.length === 0) {
-      return deny(`Guardrail has no agent check (check_purchase) in the last 15 minutes for ${store}. Call check_purchase first; if the verdict is ASK or BLOCK, stop and show the user the verdict.`);
+      return deny(`Guardrail has no agent check (check_purchase) in the last 15 minutes for ${store}. ${NEXT_STEP}`);
     }
     latest = forStore[0].e;
   } else {
     if (fresh.length === 0) {
-      return deny("Guardrail has no agent check (check_purchase) in the last 15 minutes. Call check_purchase first; if the verdict is ASK or BLOCK, stop and show the user the verdict.");
+      return deny(`Guardrail has no agent check (check_purchase) in the last 15 minutes. ${NEXT_STEP}`);
     }
     latest = fresh[0].e;
   }
 
   if (latest.decision === "ALLOW" || approved.has(latest.id)) return { allow: true };
 
-  return deny(
-    `Guardrail's latest agent check for this purchase is ${latest.decision}, not ALLOW. Stop and show the user the Guardrail verdict instead of completing the purchase; only proceed if the user approves it in Guardrail.`
-  );
+  return deny(`Guardrail's latest agent check for this purchase${forStore} is ${latest.decision}, not ALLOW. ${NEXT_STEP}`);
 }
 
 /* ---------- Output ---------- */
@@ -331,7 +341,7 @@ async function main() {
   try {
     input = JSON.parse(raw);
   } catch {
-    emitDeny("Guardrail hook could not read its PreToolUse input, so the action can't be verified. Call check_purchase first or show the user the verdict.");
+    emitDeny(`Guardrail hook could not read its PreToolUse input, so the action can't be verified. ${NEXT_STEP}`);
     return;
   }
   if (!input || typeof input !== "object") return;

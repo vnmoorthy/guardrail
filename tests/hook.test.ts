@@ -228,12 +228,49 @@ describe("guardrail-gate: purchase actions without a valid ALLOW", () => {
     expect(denyReason(res.stdout)).toMatch(/unreadable|missing/i);
   });
 
-  it("denies when rules data is missing (fail closed)", () => {
+  it("allows a fresh ALLOW when rules.json is missing (new-user defaults, nothing paused)", () => {
     mkdirSync(path.join(home, "data"), { recursive: true });
+    writeFileSync(
+      path.join(home, "data", "activity_log.json"),
+      JSON.stringify([entry({ decision: "ALLOW", site: "example.com" })])
+    );
+    const res = runGate(chromeClick());
+    expect(res.status).toBe(0);
+    expect(res.stdout.trim()).toBe("");
+  });
+
+  it("still denies when both rules.json and the activity log are missing", () => {
+    mkdirSync(path.join(home, "data"), { recursive: true });
+    const res = runGate(chromeClick());
+    expect(res.status).toBe(0);
+    expect(denyReason(res.stdout)).toMatch(/activity log/i);
+  });
+
+  it("denies when rules.json exists but cannot be parsed", () => {
+    mkdirSync(path.join(home, "data"), { recursive: true });
+    writeFileSync(path.join(home, "data", "rules.json"), "{ not json");
     writeFileSync(path.join(home, "data", "activity_log.json"), "[]");
     const res = runGate(chromeClick());
     expect(res.status).toBe(0);
-    expect(denyReason(res.stdout)).toMatch(/unreadable|missing/i);
+    expect(denyReason(res.stdout)).toMatch(/rules data/i);
+  });
+
+  it("deny reason names the store when known and ends with what to do", () => {
+    writeData([]);
+    const reason = denyReason(runGate(chromeClick()).stdout);
+    expect(reason).toContain("example.com");
+    expect(reason).toMatch(/check_purchase/);
+    expect(reason).toMatch(/Approve anyway/);
+    expect(reason.trim()).toMatch(/in Guardrail\.$/);
+  });
+
+  it("ASK deny reason names the store when known and ends with what to do", () => {
+    writeData([entry({ decision: "ASK" })]);
+    const reason = denyReason(runGate(chromeClick()).stdout);
+    expect(reason).toContain("ASK");
+    expect(reason).toContain("example.com");
+    expect(reason).toMatch(/check_purchase/);
+    expect(reason.trim()).toMatch(/in Guardrail\.$/);
   });
 
   it("ignores a fresh ALLOW logged by a non-agent source (web/extension)", () => {
