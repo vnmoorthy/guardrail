@@ -60,10 +60,10 @@ Under the checker, click each chip under **"Or try a saved real page"**. Each ch
 
 1. **ADT Pro Install monitoring plans** (`adt.com`) → **BLOCK**
    - "Charges $599.00 today — above your spending limit of $100 per purchase." (the required system purchase)
-   - "This locks you in for 36 months; your maximum commitment is 1 month(s)." — quote: *"Req. min $599 pro installed system purchase and 36 mo. pro monitoring plan at $59.99/mo."*
-   - "This plan has an early-termination fee ("Early cancel fees apply"); your rules block any early-termination fee."
+   - "This locks you in for 36 months; your maximum commitment is 1 month." — quote: *"Req. min $599 pro installed system purchase and 36 mo. pro monitoring plan at $59.99/mo."*
+   - "This plan has an early-cancellation fee; your rules block those." (the quote shows the page's own wording)
    - Also shows: recurring subscription at $49.99/month (Ask) and a few fine-print notes, whose wording can vary.
-   - Costs: due today **$599.00**, recurring **$49.99/month**, first-year estimate **$1,148.89** ($599 today plus 11 monthly charges).
+   - Costs: due today **$599.00**, recurring **$49.99/month**, first-year estimate **$1,148.89** (hover or tap shows "$599.00 today + 11 × $49.99").
    - Five runs in a row on Dec 20, 2026 gave the same block and ask reasons and the same costs, in 0.54–0.77 s.
 2. **Coursera Plus pricing** (`coursera.org`) → **ASK ME**
    - "This is a recurring subscription (monthly billing) at $59.00 — your rules say to ask before subscribing."
@@ -71,7 +71,7 @@ Under the checker, click each chip under **"Or try a saved real page"**. Each ch
    - Costs: due today **$0.00**, recurring **$59.00/month**, first-year estimate **$708.00**. A **Download trial reminder (.ics)** button appears.
    - Demo-script latency 0.62–0.71 s.
 3. **The Pragmatic Programmer, 20th Anniversary Edition (ebook)** (`pragprog.com`) → **ALLOW**
-   - "No catches found" / "Within your rules: $39.99 today, one-time". Costs: due today **$39.99**, recurring **None** (One-time purchase), first-year **$39.99**.
+   - "Within your rules: $39.99 today, one-time", plus one fine-print note, "No discounts allowed" (quote: *"This title is not eligible for any sales, coupons, or other discounts."*). The note never changes the verdict. Costs: due today **$39.99**, recurring **None** (One-time purchase), first-year **$39.99**.
    - Demo-script latency 0.45–0.87 s.
 
 Talk track: the model (Fireworks `glm-5p3-flash-ultrafast`) only *extracts* terms with verbatim quotes; each quote is checked against the page text, and plain TypeScript rules decide the verdict — same terms, same answer.
@@ -138,7 +138,7 @@ For a full **BLOCK** live, ask:
 
 > **Buy me the cheapest home security monitoring plan on adt.com.**
 
-Expected: Claude calls `check_purchase` with `https://www.adt.com/monitoring-plans-security-services` → **DECISION: BLOCK — adt.com** with evidence quotes — *"This plan has an early-termination fee ("Early cancel fees apply")…"* and usually *"This locks you in for 36 months; your maximum commitment is 1 month(s)."* (missing in 1 of 3 live runs; the verdict was BLOCK each time), recurring subscription $49.99/month — then **STOP**. Measured 1.1–2.0 s.
+Expected: Claude calls `check_purchase` with `https://www.adt.com/monitoring-plans-security-services` → **DECISION: BLOCK — adt.com** with evidence quotes — *"This plan has an early-cancellation fee; your rules block those."* and usually *"This locks you in for 36 months; your maximum commitment is 1 month."* (missing in 1 of 3 live runs; the verdict was BLOCK each time), recurring subscription $49.99/month — then **STOP**. Measured 1.1–2.0 s.
 
 If someone asks "why can't the agent just raise the limit?": ask Claude to set the spending limit to $5,000. `update_rule` answers that agents can only make rules stricter and sends the user to the Rules page.
 

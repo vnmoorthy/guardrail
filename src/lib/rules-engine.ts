@@ -246,7 +246,7 @@ export function computeCosts(ex: Extraction): CostSummary {
       // Today's charge is the first period (possibly at an intro price).
       firstYear = (today ?? recurring) + recurring * (perYear - 1);
       if (today === null || Math.abs(today - recurring) < 0.005) {
-        parts.push(`${perYear} × ${fmt(recurring)}`);
+        parts.push(perYear === 1 ? fmt(recurring) : `${perYear} × ${fmt(recurring)}`);
       } else {
         parts.push(`${fmt(today)} today`);
         if (perYear > 1) parts.push(`${perYear - 1} × ${fmt(recurring)}`);

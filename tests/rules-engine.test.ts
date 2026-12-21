@@ -185,6 +185,7 @@ describe("computeCosts", () => {
   it("annual plan: one payment", () => {
     const c = computeCosts(extraction({ price_today: ev(120), recurring_price: ev(120), billing_period: ev("annual" as const) }));
     expect(c.first_year_total).toBe(120);
+    expect(c.first_year_breakdown).toBe("$120.00");
   });
 
   it("adds known fees once", () => {
