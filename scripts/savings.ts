@@ -1,6 +1,6 @@
 /**
  * npm run savings — what one check costs on Fireworks, and what the same
- * tokens would cost on Claude Opus 5.5. Runs the three saved examples
+ * tokens would cost on Claude Fable 5.2 (headline) and Claude Opus 5.5. Runs the three saved examples
  * SAVINGS_N times each (default 5) through the real check pipeline against the
  * live Fireworks model, in a throwaway GUARDRAIL_HOME, and prices the token
  * counts Fireworks reports with the list prices in src/lib/pricing.ts.
@@ -12,7 +12,7 @@ import os from "os";
 import path from "path";
 import { runCheck } from "../src/lib/check";
 import { isKeyConfigured, resolveModel } from "../src/lib/llm";
-import { FIREWORKS_PRICES, OPUS_5_5, PRICES_READ_ON, formatUsd, priceFor, usdFor } from "../src/lib/pricing";
+import { FABLE_5_2, FIREWORKS_PRICES, OPUS_5_5, PRICES_READ_ON, comparisonFor, formatUsd, priceFor, usdFor } from "../src/lib/pricing";
 
 const N = Number(process.env.SAVINGS_N ?? 5);
 const ROOT = process.cwd();
@@ -31,6 +31,7 @@ type Run = {
   cached_tokens: number;
   output_tokens: number;
   usd: number;
+  fable_usd: number;
   opus_usd: number;
   error?: string;
 };
@@ -68,11 +69,12 @@ async function main() {
           cached_tokens: r.cost.cached_tokens,
           output_tokens: r.cost.output_tokens,
           usd: r.cost.usd,
-          opus_usd: r.cost.compare.usd,
+          fable_usd: comparisonFor(r.cost, FABLE_5_2).usd,
+          opus_usd: comparisonFor(r.cost, OPUS_5_5).usd,
         });
         process.stdout.write(".");
       } catch (err) {
-        runs.push({ example: ex.id, run, model: null, input_tokens: 0, cached_tokens: 0, output_tokens: 0, usd: 0, opus_usd: 0, error: err instanceof Error ? err.message : String(err) });
+        runs.push({ example: ex.id, run, model: null, input_tokens: 0, cached_tokens: 0, output_tokens: 0, usd: 0, fable_usd: 0, opus_usd: 0, error: err instanceof Error ? err.message : String(err) });
         process.stdout.write("x");
       }
     }
@@ -92,8 +94,10 @@ async function main() {
   };
   const row = (label: string, rs: Run[]) => {
     const per = mean(rs.map((r) => r.usd));
+    const fable = mean(rs.map((r) => r.fable_usd));
     const opus = mean(rs.map((r) => r.opus_usd));
-    const times = mean(rs.map(fwUncached)) > 0 ? opus / mean(rs.map(fwUncached)) : null;
+    const fwU = mean(rs.map(fwUncached));
+    const times = (x: number) => (fwU > 0 ? Number((x / fwU).toFixed(1)) : null);
     return {
       label,
       runs: rs.length,
@@ -101,8 +105,10 @@ async function main() {
       cached_tokens: Math.round(mean(rs.map((r) => r.cached_tokens))),
       output_tokens: Math.round(mean(rs.map((r) => r.output_tokens))),
       usd_per_check: per,
+      fable_usd_per_check: fable,
       opus_usd_per_check: opus,
-      times_cheaper: times === null ? null : Number(times.toFixed(1)),
+      times_cheaper_than_fable: times(fable),
+      times_cheaper_than_opus: times(opus),
     };
   };
   const rows = EXAMPLES.map((ex) => row(ex.id, ok.filter((r) => r.example === ex.id))).filter((r) => r.runs > 0);
@@ -118,28 +124,29 @@ async function main() {
     runs_failed: runs.length - ok.length,
     prices_usd_per_1m_tokens: {
       fireworks: FIREWORKS_PRICES,
-      comparison: OPUS_5_5,
+      comparison_headline: FABLE_5_2,
+      comparison_also: OPUS_5_5,
     },
     per_example: rows,
-    overall: { ...all, fireworks: scale(all.usd_per_check), opus: scale(all.opus_usd_per_check) },
+    overall: { ...all, fireworks: scale(all.usd_per_check), fable: scale(all.fable_usd_per_check), opus: scale(all.opus_usd_per_check) },
     runs,
   };
   await fs.writeFile(path.join(ROOT, "docs", "savings.json"), JSON.stringify(out, null, 2) + "\n");
 
   const tok = (n: number) => n.toLocaleString("en-US");
   const table = [
-    "| Example | Input tokens (cached) | Output tokens | Cost per check, Fireworks | Same tokens, Opus 5.5 | Times cheaper |",
-    "|---|---:|---:|---:|---:|---:|",
+    "| Example | Input tokens (cached) | Output tokens | Cost per check, Fireworks | Same tokens, Fable 5.2 | Same tokens, Opus 5.5 | Times cheaper (Fable / Opus) |",
+    "|---|---:|---:|---:|---:|---:|---:|",
     ...[...rows, all].map(
       (r) =>
-        `| ${r.label} | ${tok(r.input_tokens)} (${tok(r.cached_tokens)}) | ${tok(r.output_tokens)} | ${formatUsd(r.usd_per_check)} | ${formatUsd(r.opus_usd_per_check)} | ${r.times_cheaper ?? "n/a"}x |`
+        `| ${r.label} | ${tok(r.input_tokens)} (${tok(r.cached_tokens)}) | ${tok(r.output_tokens)} | ${formatUsd(r.usd_per_check)} | ${formatUsd(r.fable_usd_per_check)} | ${formatUsd(r.opus_usd_per_check)} | ${r.times_cheaper_than_fable ?? "n/a"}x / ${r.times_cheaper_than_opus ?? "n/a"}x |`
     ),
   ].join("\n");
   const scaleTable = [
-    "| Checks | Fireworks | Same tokens on Claude Opus 5.5 |",
-    "|---:|---:|---:|",
-    `| 1,000 | ${formatUsd(out.overall.fireworks.per_1k)} | ${formatUsd(out.overall.opus.per_1k)} |`,
-    `| 1,000,000 | ${formatUsd(out.overall.fireworks.per_1m)} | ${formatUsd(out.overall.opus.per_1m)} |`,
+    "| Checks | Fireworks | Same tokens on Claude Fable 5.2 | Same tokens on Claude Opus 5.5 |",
+    "|---:|---:|---:|---:|",
+    `| 1,000 | ${formatUsd(out.overall.fireworks.per_1k)} | ${formatUsd(out.overall.fable.per_1k)} | ${formatUsd(out.overall.opus.per_1k)} |`,
+    `| 1,000,000 | ${formatUsd(out.overall.fireworks.per_1m)} | ${formatUsd(out.overall.fable.per_1m)} | ${formatUsd(out.overall.opus.per_1m)} |`,
   ].join("\n");
   console.log(table + "\n\n" + scaleTable + "\n");
 
@@ -147,11 +154,15 @@ async function main() {
 
 Measured ${startedAt.toISOString().slice(0, 10)} with \`npm run savings\`: the three saved examples in \`examples/\`, ${N} live runs each, through the real check pipeline (\`runCheck\`) on Fireworks (\`${out.model}\`). ${ok.length} runs succeeded, ${out.runs_failed} failed. Raw numbers: [savings.json](savings.json).
 
+## Why two Claude models
+
+Claude Fable 5.2 is Anthropic's top model, so it is the headline. Claude Opus 5.5 sits right next to it at half Fable's list prices, so nobody can say we picked the most expensive model to look good; Opus 5.5 is also the model much of this project was coded with. Guardrail runs its checks on neither: every check runs on Fireworks.
+
 ## Method
 
 - Token counts are the ones Fireworks returns on every response (\`usage.prompt_tokens\`, \`usage.completion_tokens\`, \`usage.prompt_tokens_details.cached_tokens\`), summed over every billed attempt in the check, retries and fallback included, each priced at its own model.
 - Fireworks cost: uncached input at the input rate, cached input at the cached rate, output at the output rate.
-- Claude Opus 5.5: the same token counts at its list prices, every input token at the normal input rate.
+- Claude Fable 5.2 and Claude Opus 5.5: the same token counts at each model's list prices, every input token at the normal input rate.
 - "Times cheaper" prices every input token at the normal input rate on both sides, so Fireworks' caching never inflates it.
 
 ## Results (mean per check)
@@ -169,13 +180,14 @@ ${scaleTable}
 ${Object.values(FIREWORKS_PRICES)
   .map((p) => `| ${p.label} (Fireworks) | ${p.input} | ${p.cached_input ?? "n/a"} | ${p.output} | ${p.source} |`)
   .join("\n")}
+| ${FABLE_5_2.label} | ${FABLE_5_2.input} | not used | ${FABLE_5_2.output} | ${FABLE_5_2.source} |
 | ${OPUS_5_5.label} | ${OPUS_5_5.input} | not used | ${OPUS_5_5.output} | ${OPUS_5_5.source} |
 
 ## Limits
 
 - These are list prices, not an invoice.
-- The same token counts are assumed for Opus. Claude's tokenizer produces more tokens for the same text, so the real Opus cost would likely be higher.
-- We did not run the checks on Opus or compare its quality.
+- The same token counts are assumed for both Claude models. Claude's tokenizer produces more tokens for the same text, so the real Claude cost would likely be higher.
+- We did not run the checks on either Claude model or compare their quality.
 - This is the model cost only: no hosting, fetching or other infrastructure.
 `;
   await fs.writeFile(path.join(ROOT, "docs", "SAVINGS.md"), md);
