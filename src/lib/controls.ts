@@ -12,7 +12,7 @@
 import { getDomain } from "tldts";
 import { GuardrailError } from "./errors";
 import { formatAmount } from "./rules-engine";
-import { appendLog, loadRules, readLog, type LogEntry } from "./store";
+import { RULES_UNREADABLE_MESSAGE, appendLog, isRulesUnreadable, loadRules, readLog, type LogEntry } from "./store";
 import {
   MAX_STORES,
   type CheckRequest,
@@ -122,6 +122,18 @@ export function normaliseStore(input: string): string {
 }
 
 export type StoreList = "blocked_stores" | "trusted_stores";
+
+/**
+ * The new value of a store list from an agent's update_rule call: domains
+ * given for blocked_stores are added to the saved list; trusted_stores
+ * becomes the given domains (the ones left out are removed). Normalised,
+ * without repeats, sorted.
+ */
+export function mergeStoreListValue(name: StoreList, current: string[] | undefined, given: string[]): string[] {
+  const next = given.map(normaliseStore);
+  const all = name === "blocked_stores" ? [...(current ?? []), ...next] : next;
+  return [...new Set(all)].sort();
+}
 
 /** Rules with `domain` added to or removed from a store list (a store is never on both lists). */
 export function withStore(rules: Rules, list: StoreList, domain: string, add: boolean): Rules {
@@ -349,7 +361,14 @@ export async function precheck(
 ): Promise<CheckResult | null> {
   const start = Date.now();
   const source = opts.source ?? req.source ?? "web";
-  const reason = precheckReason(req, source, await loadRules(), opts.agent);
+  let reason: Reason | null;
+  try {
+    reason = precheckReason(req, source, await loadRules(), opts.agent);
+  } catch (err) {
+    // Rules we can't read are never replaced by guesses: stop the check.
+    if (!isRulesUnreadable(err)) throw err;
+    reason = { rule: "rules_unreadable", severity: "block", message: RULES_UNREADABLE_MESSAGE, evidence: null };
+  }
   if (!reason) return null;
   return stoppedResult(req, reason, source, start, opts.log);
 }

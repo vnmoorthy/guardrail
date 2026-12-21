@@ -8,9 +8,11 @@ export type GuardrailErrorCode =
   | "key_missing"
   | "llm_failed"
   | "forbidden"
-  | "busy";
+  | "busy"
+  | "rules_unreadable";
 
 const STATUS: Record<GuardrailErrorCode, number> = {
+  rules_unreadable: 500,
   bad_input: 400,
   fetch_failed: 424,
   key_missing: 503,

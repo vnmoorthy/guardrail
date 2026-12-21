@@ -12,7 +12,7 @@ import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
 import { z } from "zod";
 import { runCheck } from "../src/lib/check";
-import { normaliseStore, precheck } from "../src/lib/controls";
+import { mergeStoreListValue, normaliseStore, precheck } from "../src/lib/controls";
 import { formatResult, money } from "../src/lib/mcp-format";
 import { ensureEnv } from "../src/lib/env";
 import { RULE_NAMES, loadRules, mutateRules, readLog, updateRule } from "../src/lib/store";
@@ -160,7 +160,7 @@ server.registerTool(
       "max_commitment_months (integer), block_if_early_termination_fee (boolean), " +
       "max_added_fees_percent (0–100), require_trial_reminder (boolean), " +
       "monthly_total_usd (number: cap on this month's purchases the user confirmed; set or lower only), " +
-      "blocked_stores (array of domains; add only), trusted_stores (array of domains; remove only), " +
+      "blocked_stores (array of domains to add to the list), trusted_stores (array: the domains to keep; the rest are removed), " +
       "agent_purchases_paused (true only: agents can pause, never resume).",
     inputSchema: {
       name: z.enum(RULE_NAMES as [string, ...string[]]).describe("Rule name"),
@@ -171,9 +171,11 @@ server.registerTool(
   },
   async ({ name, value }) => {
     try {
+      // blocked_stores: the given domains are added to the list. trusted_stores:
+      // the list becomes the given domains (agents may only remove).
       const v =
         (name === "blocked_stores" || name === "trusted_stores") && Array.isArray(value)
-          ? [...new Set(value.map(normaliseStore))].sort()
+          ? mergeStoreListValue(name, (await loadRules())[name], value)
           : value;
       const rules = await updateRule(name, v, { stricterOnly: true });
       return {

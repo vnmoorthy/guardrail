@@ -97,18 +97,53 @@ export async function loadDefaultRules(): Promise<Rules> {
   }
 }
 
+export const RULES_UNREADABLE_MESSAGE =
+  "Your saved rules can't be read (data/rules.json is damaged or invalid), so Guardrail won't guess them. Fix the file, or move it aside to go back to the default rules.";
+
+/**
+ * The user's saved rules. A missing file means the defaults; a file that
+ * exists but can't be parsed or validated is an error, never a silent
+ * fallback (that could quietly loosen the user's rules).
+ */
 export async function loadRules(): Promise<Rules> {
+  let text: string;
   try {
-    const raw = JSON.parse(await fs.readFile(rulesPath(), "utf8"));
-    return RulesSchema.parse(raw);
+    text = await fs.readFile(rulesPath(), "utf8");
+  } catch (err) {
+    if ((err as NodeJS.ErrnoException).code === "ENOENT") return loadDefaultRules();
+    throw new GuardrailError("rules_unreadable", RULES_UNREADABLE_MESSAGE);
+  }
+  try {
+    return RulesSchema.parse(JSON.parse(text));
   } catch {
+    throw new GuardrailError("rules_unreadable", RULES_UNREADABLE_MESSAGE);
+  }
+}
+
+export function isRulesUnreadable(err: unknown): boolean {
+  return err instanceof GuardrailError && err.code === "rules_unreadable";
+}
+
+/**
+ * Saved rules for a write: a damaged file is copied to rules.json.bak first
+ * and the write starts from the defaults. Call under the rules lock.
+ */
+async function loadRulesForWrite(): Promise<Rules> {
+  try {
+    return await loadRules();
+  } catch (err) {
+    if (!isRulesUnreadable(err)) throw err;
+    await fs.copyFile(rulesPath(), `${rulesPath()}.bak`);
     return loadDefaultRules();
   }
 }
 
 export async function saveRules(rules: Rules): Promise<Rules> {
   const valid = RulesSchema.parse(rules);
-  await exclusive(rulesPath(), () => writeJsonAtomic(rulesPath(), valid));
+  await exclusive(rulesPath(), async () => {
+    await loadRulesForWrite();
+    await writeJsonAtomic(rulesPath(), valid);
+  });
   return valid;
 }
 
@@ -119,7 +154,7 @@ export async function saveRules(rules: Rules): Promise<Rules> {
 export async function resetRules(): Promise<Rules> {
   const defaults = await loadDefaultRules();
   return exclusive(rulesPath(), async () => {
-    const current = await loadRules();
+    const current = await loadRulesForWrite();
     const next = RulesSchema.parse({ ...defaults, ...pickKept(current) });
     await writeJsonAtomic(rulesPath(), next);
     return next;
@@ -140,7 +175,7 @@ function pickKept(r: Rules): Partial<Rules> {
  */
 export async function mutateRules(fn: (current: Rules) => Rules): Promise<Rules> {
   return exclusive(rulesPath(), async () => {
-    const next = RulesSchema.parse(fn(await loadRules()));
+    const next = RulesSchema.parse(fn(await loadRulesForWrite()));
     await writeJsonAtomic(rulesPath(), next);
     return next;
   });
@@ -315,7 +350,10 @@ export async function markPurchased(checkId: string, bought: boolean, now = new 
     }
     const entry = log[i];
     if (bought && entry.purchased_at) return entry;
-    const next: LogEntry = { ...entry, purchased_at: bought ? now.toISOString() : null };
+    // Buying clears an earlier "Don't buy" on the same check.
+    const next: LogEntry = bought
+      ? { ...entry, purchased_at: now.toISOString(), declined_at: null }
+      : { ...entry, purchased_at: null };
     log[i] = next;
     await writeJsonAtomic(logPath(), log);
     return next;

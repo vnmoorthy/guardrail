@@ -38,7 +38,9 @@ export function evaluate(
   // prepaid term is judged by the amount charged today, not a monthly share.
   const prepaid = prepaidMonths(ex);
   const upfrontUnknown = isUpfrontChargeUnknown(ex);
-  const monthlyCost = recurring !== null && prepaid === null ? toMonthly(recurring, period) : null;
+  // A per-month figure for a term billed up front with no total shown is
+  // still judged per month: the real charge is at least that much.
+  const monthlyCost = recurring !== null && (prepaid === null || upfrontUnknown) ? toMonthly(recurring, period) : null;
   if (isUsd) {
     const overMonthly = monthlyCost !== null && monthlyCost > rules.monthly_budget_usd;
     if (overMonthly) {
@@ -59,7 +61,20 @@ export function evaluate(
     const intro = introPrice(ex);
     const yearAway = (annualIntro(ex)?.termMonths ?? 0) >= 12;
     const nextCharge = intro && prepaid !== null && !upfrontUnknown && !yearAway ? intro.regular : null;
-    if (nextCharge !== null && nextCharge > rules.monthly_budget_usd && !overMonthly) {
+    // Nothing charged today (a free trial): judge the first real charge, the
+    // full prepaid term when it is billed up front.
+    const inTrial =
+      today === 0 ||
+      (today === null && ((ex.trial_days.value ?? 0) > 0 || ex.trial_converts_on_or_after.value !== null));
+    const afterTrial = !intro && prepaid !== null && !upfrontUnknown && recurring !== null && inTrial ? recurring : null;
+    if (afterTrial !== null && afterTrial > rules.monthly_budget_usd && !overMonthly) {
+      reasons.push({
+        rule: "monthly_budget_usd",
+        severity: "block",
+        message: `${today === 0 ? `Charges ${fmt(0)} today, then` : "Charges"} ${fmt(afterTrial)}${periodWords(period)} — above your spending limit of $${rules.monthly_budget_usd} per purchase.`,
+        evidence: q(ex.recurring_price) ?? q(ex.price_today),
+      });
+    } else if (nextCharge !== null && nextCharge > rules.monthly_budget_usd && !overMonthly) {
       reasons.push({
         rule: "monthly_budget_usd",
         severity: "block",
@@ -256,12 +271,17 @@ export function evaluate(
   }
 
   // 8. Caller's per-purchase price cap (MCP max_price_usd)
-  if (isUsd && opts.max_price_usd !== undefined && today !== null && today > opts.max_price_usd) {
+  // With no price today, the recurring charge is what the cap must hold.
+  const capped = today ?? (usage ? null : recurring);
+  if (isUsd && opts.max_price_usd !== undefined && capped !== null && capped > opts.max_price_usd) {
     reasons.push({
       rule: "max_price_usd",
       severity: "block",
-      message: `Price today ${fmt(today)} is above the $${opts.max_price_usd} cap you set for this purchase.`,
-      evidence: q(ex.price_today),
+      message:
+        today !== null
+          ? `Price today ${fmt(today)} is above the $${opts.max_price_usd} cap you set for this purchase.`
+          : `Charges ${fmt(capped)}${periodWords(period)} — above the $${opts.max_price_usd} cap you set for this purchase.`,
+      evidence: today !== null ? q(ex.price_today) : q(ex.recurring_price),
     });
   }
 

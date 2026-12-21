@@ -224,6 +224,15 @@ const PER_PERIOD =
 /** Metered billing ("per-second billing", "$0.06/hour", "pay as you go"). */
 const METERED =
   /per[- ](?:second|minute|hour)\b|\bhourly\b|\/\s*(?:hr|hour|sec|second|min|minute)\b|pay[- ]as[- ]you[- ]go|\bmetered\b|usage[- ]based|per\s+(?:1k|1m|million|thousand)\s+tokens|per\s+gb\b/i;
+/** An amount with its own period right after it: "$120/month", "$2,400 per year". */
+const AMOUNT_PER_PERIOD =
+  /[$€£]\s?(?:\d{1,3}(?:,\d{3})+|\d+)(?:\.\d{1,2})?\s*(?:usd\s*)?(?:\/\s*|per\s+|a\s+|each\s+)(?:mo|month|yr|year|wk|week|quarter)\b/i;
+
+/** A quote showing a fixed price per period, with nothing metered or sub-cent in it. */
+function isFixedRecurringQuote(q: string | null | undefined): boolean {
+  return !!q && AMOUNT_PER_PERIOD.test(q) && !METERED.test(q) && !SUB_CENT.test(q);
+}
+
 /** A sub-cent unit price, as metered pricing shows ("$0.00595"). */
 const SUB_CENT = /[$€£]\s*0\.\d{3,}/;
 /** "then renews to monthly plan at $12.99/month", "then $2,400 per year". */
@@ -309,9 +318,16 @@ export function normaliseExtraction(ex: Extraction, pageText?: string): Extracti
   );
   const sentences = pageText ? sentencesShowing(pageText, price) : [];
 
+  // A fixed price per period ("$120/month") is never cleared as usage-based,
+  // whatever else the page or the model says ("extra data $15 per GB").
+  const fixedRecurring = isFixedRecurringQuote(out.recurring_price.quote) || isFixedRecurringQuote(out.price_today.quote);
+  if (fixedRecurring && out.usage_based?.value === true) out = { ...out, usage_based: undefined };
+
   // Metered: a per-second/hour price is not "due today" (only from page text).
-  if (pageText && out.usage_based?.value !== true && price !== null) {
-    const meteredHere = [...priceQuotes.filter(onPage), ...sentences].find((t) => METERED.test(t));
+  // Only the price's own quote may make it usage-based; a sub-cent unit price
+  // in that quote ("$0.00595 $4.00") may lean on the page's billing sentence.
+  if (pageText && !fixedRecurring && out.usage_based?.value !== true && price !== null) {
+    const meteredHere = priceQuotes.filter(onPage).find((t) => METERED.test(t));
     const subCent = priceQuotes.some((q) => onPage(q) && SUB_CENT.test(q));
     const meteredPage = subCent
       ? pageText.split(/(?<=[.!?])\s+|\n+/).map((t) => t.trim()).find((t) => METERED.test(t))

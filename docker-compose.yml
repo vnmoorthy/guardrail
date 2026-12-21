@@ -11,6 +11,10 @@ services:
     env_file:
       - path: .env.local
         required: false
+    environment:
+      # The host's time zone, so "this month" for the monthly total and trial
+      # dates match yours (export TZ=America/New_York before `up`); UTC if unset.
+      TZ: ${TZ:-UTC}
     volumes:
       - guardrail-data:/app/data
     security_opt:
