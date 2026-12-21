@@ -30,6 +30,7 @@
     "test": "vitest run",
     "mcp:smoke": "tsx scripts/mcp-smoke.ts",
     "setup": "node scripts/setup.mjs",
+    "install:hook": "node scripts/install-hook.mjs",
     "doctor": "node scripts/doctor.mjs",
     "package:extension": "node scripts/package-extension.mjs"
   },
