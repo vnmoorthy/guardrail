@@ -1,5 +1,10 @@
 // @ts-nocheck -- @playwright/test is not in devDependencies yet; remove this line once it is.
 import { expect, test } from "@playwright/test";
+import { resetServer } from "./helpers";
+
+test.afterAll(async ({ request }) => {
+  await resetServer(request);
+});
 
 // Spending controls on the Rules page. No model calls; run on an isolated copy.
 test("pause, blocked store and monthly total save and show their state", async ({ page, request }) => {
@@ -25,9 +30,13 @@ test("pause, blocked store and monthly total save and show their state", async (
   expect(rules).toMatchObject({ agent_purchases_paused: true, blocked_stores: ["adt.com"], monthly_total_usd: 100 });
 
   // A blocked store is a Block without reading the page.
-  const check = await (await request.post("/api/check", { data: { url: "https://www.adt.com/x" } })).json();
+  // Sent as the web app: a request with no app Origin counts as an agent and is stopped by the pause alone.
+  const origin = new URL(page.url()).origin;
+  const check = await (
+    await request.post("/api/check", { headers: { origin }, data: { url: "https://www.adt.com/x" } })
+  ).json();
   expect(check.decision).toBe("BLOCK");
-  expect(check.reasons[0].rule).toBe("blocked_stores");
+  expect(check.reasons.map((r) => r.rule)).toContain("blocked_stores");
 
   // Undo everything (the app is the owner).
   await remove.click();

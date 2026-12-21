@@ -24,6 +24,16 @@ export async function resetServer(request: APIRequestContext) {
   expect(rules.ok(), `reset rules: HTTP ${rules.status()}`).toBeTruthy();
   const log = await request.delete("/api/log", { headers, data: {} });
   expect(log.ok(), `clear log: HTTP ${log.status()}`).toBeTruthy();
+  // Reset keeps the spending controls, so undo what a failed controls test may have left behind.
+  const pause = await request.post("/api/rules/pause", { headers, data: { paused: false } });
+  expect(pause.ok(), `unpause: HTTP ${pause.status()}`).toBeTruthy();
+  const { rules: now } = await (await request.get("/api/rules")).json();
+  for (const list of ["blocked", "trusted"] as const) {
+    for (const store of now[`${list}_stores`] ?? []) {
+      const r = await request.post("/api/rules/stores", { headers, data: { list, action: "remove", store } });
+      expect(r.ok(), `remove ${store}: HTTP ${r.status()}`).toBeTruthy();
+    }
+  }
 }
 
 /**
