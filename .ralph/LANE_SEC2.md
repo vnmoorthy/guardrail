@@ -11,4 +11,6 @@ An independent review of the last commits found these; each was reproduced. Fix 
 8. Trusting alice.myshopify.com trusts every Shopify shop. Use tldts with private domains enabled for registrable domains (also fixes com.co, com.pl). Existing saved lists containing a bare shared suffix such as myshopify.com must stop matching for trust, and stay blocking for blocked.
 9. Values that soften a verdict (usage_based, no card required, trusted store, top-up, prepaid) count only when their quote is verified on the page.
 10. Pause agent buying: /api/check from a non-browser client (no Origin, no Sec-Fetch-Site) counts as an agent too, unless it sends the owner token; keep `npm run demo` working (it calls the library directly).
+11. MCP check_purchase output: add the exit terms (exitText in src/lib/format.ts) and, when present, the cheapest-over-a-year plan line. Quotes from the page stay marked as untrusted page text, whitespace collapsed.
+12. Regenerate docs/benchmark.png from the new run so chart, JSON and text agree.
 Then run npm run typecheck, npm test, npm run mcp:smoke, npm run demo, and scripts/bench.ts N=10; update docs/BENCHMARK.* and the README table with the new numbers. Write .ralph/PROGRESS-sec2.md. Commit with `git commit -m "..." -- <paths>`.
