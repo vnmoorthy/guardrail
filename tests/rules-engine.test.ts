@@ -298,7 +298,52 @@ describe("early-termination fee wording (F24)", () => {
   it("quotes a text fee instead of 'Cancelling early costs <text>'", () => {
     const ex = extraction({ price_today: ev(10), early_termination_fee: ev("Early cancel fees apply") });
     const msg = evaluate(ex, rules()).reasons.find((x) => x.rule === "block_if_early_termination_fee")?.message;
-    expect(msg).toBe('This plan has an early-termination fee ("Early cancel fees apply"); your rules block any early-termination fee.');
+    expect(msg).toBe("This plan has an early-cancellation fee; your rules block those.");
+  });
+  it("never writes 'Cancelling early costs' before a sentence (F35)", () => {
+    for (const text of ["Early cancel fees apply; see agreement for details.", "Fees may apply", "Yes"]) {
+      const msg = evaluate(extraction({ price_today: ev(10), early_termination_fee: ev(text) }), rules()).reasons.find(
+        (x) => x.rule === "block_if_early_termination_fee"
+      )?.message;
+      expect(msg).toBe("This plan has an early-cancellation fee; your rules block those.");
+    }
+  });
+  it("formats amounts given as text and keeps short percentage fees", () => {
+    const msg = (fee: string) =>
+      evaluate(extraction({ price_today: ev(10), early_termination_fee: ev(fee) }), rules()).reasons.find(
+        (x) => x.rule === "block_if_early_termination_fee"
+      )?.message;
+    expect(msg("$1,200")).toBe("Cancelling early costs $1200.00; your rules block early-cancellation fees.");
+    expect(msg("59.99")).toContain("costs $59.99;");
+    expect(msg("75% of remaining monthly fees")).toContain("costs 75% of remaining monthly fees;");
+  });
+});
+
+describe("pluralization (F36)", () => {
+  it("says '1 month' and '36 months', never 'month(s)'", () => {
+    const ex = extraction({ recurring_price: ev(9.99), billing_period: ev("monthly" as const), commitment_months: ev(36) });
+    const msg = evaluate(ex, rules({ max_commitment_months: 1 })).reasons.find((x) => x.rule === "max_commitment_months")?.message;
+    expect(msg).toBe("This locks you in for 36 months; your maximum commitment is 1 month.");
+    const msg2 = evaluate({ ...ex, commitment_months: ev(2) }, rules({ max_commitment_months: 0 })).reasons.find(
+      (x) => x.rule === "max_commitment_months"
+    )?.message;
+    expect(msg2).toBe("This locks you in for 2 months; your maximum commitment is 0 months.");
+  });
+  it("names one pre-selected add-on in the singular and several in the plural", () => {
+    const addon = (name: string) => ({ name, price_impact: null, quote: name });
+    const one = evaluate(extraction({ price_today: ev(5), pre_ticked_addons: [addon("Insurance")] }), rules());
+    expect(one.reasons.find((x) => x.rule === "pre_ticked_addons")?.message).toBe(
+      "An add-on is pre-selected at checkout: Insurance. Untick it or confirm you want it."
+    );
+    const two = evaluate(extraction({ price_today: ev(5), pre_ticked_addons: [addon("Insurance"), addon("Gift wrap")] }), rules());
+    expect(two.reasons.find((x) => x.rule === "pre_ticked_addons")?.message).toBe(
+      "2 add-ons are pre-selected at checkout: Insurance, Gift wrap. Untick them or confirm you want them."
+    );
+  });
+  it("leaves out an 'other billing' label", () => {
+    const ex = extraction({ recurring_price: ev(5), billing_period: ev("other" as const) });
+    const msg = evaluate(ex, rules()).reasons.find((x) => x.rule === "allow_subscriptions")?.message;
+    expect(msg).toBe("This is a recurring subscription at $5.00 — your rules say to ask before subscribing.");
   });
 });
 

@@ -65,7 +65,7 @@ export function evaluate(
 
   // 2. Subscriptions policy
   if (isSubscription) {
-    const periodLabel = period && period !== "one_time" ? ` (${period} billing)` : "";
+    const periodLabel = period && period !== "one_time" && period !== "other" ? ` (${period} billing)` : "";
     if (rules.allow_subscriptions === "block") {
       reasons.push({
         rule: "allow_subscriptions",
@@ -89,21 +89,23 @@ export function evaluate(
     reasons.push({
       rule: "max_commitment_months",
       severity: "block",
-      message: `This locks you in for ${months} months; your maximum commitment is ${rules.max_commitment_months} month(s).`,
+      message: `This locks you in for ${plural(months, "month")}; your maximum commitment is ${plural(rules.max_commitment_months, "month")}.`,
       evidence: q(ex.commitment_months),
     });
   }
 
   // 4. Early termination fee
   if (rules.block_if_early_termination_fee && ex.early_termination_fee.value !== null) {
-    const fee = ex.early_termination_fee.value;
+    const fee = describeFee(ex.early_termination_fee.value, fmt);
     reasons.push({
       rule: "block_if_early_termination_fee",
       severity: "block",
+      // A sentence ("Early cancel fees apply; ...") is not an amount: say so
+      // plainly and let the evidence quote carry the details.
       message:
-        typeof fee === "number"
-          ? `Cancelling early costs ${fmt(fee)}; your rules block any early-termination fee.`
-          : `This plan has an early-termination fee ("${fee}"); your rules block any early-termination fee.`,
+        fee !== null
+          ? `Cancelling early costs ${fee}; your rules block early-cancellation fees.`
+          : "This plan has an early-cancellation fee; your rules block those.",
       evidence: q(ex.early_termination_fee),
     });
   }
@@ -145,7 +147,7 @@ export function evaluate(
     reasons.push({
       rule: "pre_ticked_addons",
       severity: "ask",
-      message: `Pre-selected add-on(s) at checkout: ${ex.pre_ticked_addons.map((a) => a.name + (a.price_impact ? ` (${a.price_impact})` : "")).join(", ")}. Untick them or confirm you want them.`,
+      message: `${ex.pre_ticked_addons.length === 1 ? "An add-on is" : `${ex.pre_ticked_addons.length} add-ons are`} pre-selected at checkout: ${ex.pre_ticked_addons.map((a) => a.name + (a.price_impact ? ` (${a.price_impact})` : "")).join(", ")}. Untick ${ex.pre_ticked_addons.length === 1 ? "it" : "them"} or confirm you want ${ex.pre_ticked_addons.length === 1 ? "it" : "them"}.`,
       evidence: ex.pre_ticked_addons[0]?.quote || null,
     });
   }
@@ -272,6 +274,27 @@ export function computeCosts(ex: Extraction): CostSummary {
     first_year_total: firstYear,
     first_year_breakdown: firstYear !== null && parts.length > 0 ? parts.join(" + ") : null,
   };
+}
+
+/**
+ * The early-termination fee as words that fit "Cancelling early costs …":
+ * 59.99 → "$59.99", "50% of remaining payments" → as is. A sentence such as
+ * "Early cancel fees apply; see terms" → null.
+ */
+export function describeFee(fee: number | string | null, fmt: (n: number) => string): string | null {
+  const amount = feeAmount(fee);
+  if (amount !== null) return fmt(amount);
+  if (typeof fee !== "string") return null;
+  const t = fee.trim().replace(/\.$/, "");
+  return t.length <= 60 && /^(?:up to\s+)?[$€£]?\d/i.test(t) && !/[;:!?]/.test(t) ? t : null;
+}
+
+/** A clear amount from an early-termination fee: 59.99 or "$59.99" → 59.99; a sentence → null. */
+export function feeAmount(fee: number | string | null): number | null {
+  if (typeof fee === "number") return Number.isFinite(fee) && fee > 0 ? fee : null;
+  if (typeof fee !== "string") return null;
+  const m = fee.trim().match(/^(?:US)?\$?\s*(\d{1,3}(?:,\d{3})*|\d+)(\.\d{1,2})?(?:\s*(?:USD|fee))?\.?$/i);
+  return m ? Number(m[1].replace(/,/g, "") + (m[2] ?? "")) : null;
 }
 
 /** "1 month", "36 months". */
