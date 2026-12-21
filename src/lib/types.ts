@@ -182,6 +182,13 @@ export type CostSummary = {
   first_year_breakdown: string | null;
   /** True when a required cost has no amount on the page, so the total is at least this much. */
   first_year_is_minimum?: boolean;
+  /**
+   * True when the page doesn't say how long today's (lower) charge lasts, so
+   * the larger regular charge is assumed to fall within the first year.
+   */
+  first_year_is_estimate?: boolean;
+  /** A renewal that falls after the first year and so isn't in the total, e.g. "Renews at $59.99/year after the first year." */
+  renewal_note?: string | null;
   /** Months paid for up front today (prepaid term), or null. */
   prepaid_months?: number | null;
   /** True when the page shows a per-month figure for an up-front term but not the amount actually charged. */

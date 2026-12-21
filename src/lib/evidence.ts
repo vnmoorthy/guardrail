@@ -236,6 +236,32 @@ const RENEWAL_PERIOD: Record<string, Extraction["billing_period"]["value"]> = {
   week: "weekly", weekly: "weekly", quarter: "quarterly", quarterly: "quarterly",
 };
 
+/** Common plan tier words; together with the page's own plan names they identify a plan in a quote. */
+const TIER_WORDS = [
+  "basic", "standard", "premium", "plus", "pro", "ultimate", "deluxe", "essential", "essentials", "starter",
+  "family", "individual", "duo", "student", "business", "enterprise", "team", "personal", "advanced", "select",
+];
+
+/** Plan names a quote mentions: the page's plan names, else tier words. Normalised, longest names win. */
+function planNamesIn(quote: string | null | undefined, ex: Extraction): string[] {
+  if (!quote) return [];
+  let text = ` ${normaliseForMatch(quote)} `;
+  const names = [
+    ...(ex.plans ?? []).map((p) => normaliseForMatch(p.name)).filter((n) => n.length >= 3),
+    ...TIER_WORDS,
+  ].sort((a, b) => b.length - a.length);
+  const found: string[] = [];
+  for (const n of names) {
+    const esc = n.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    const re = new RegExp(`(?<![a-z0-9])${esc}(?![a-z0-9])`, "g");
+    if (re.test(text)) {
+      found.push(n);
+      text = text.replace(re, " ");
+    }
+  }
+  return found;
+}
+
 /** Sentences of the page (raw text) that show this amount. */
 function sentencesShowing(pageText: string, amount: number | null): string[] {
   if (amount === null) return [];
@@ -294,6 +320,26 @@ export function normaliseExtraction(ex: Extraction, pageText?: string): Extracti
     if (quote) out = { ...out, usage_based: { value: true, quote: quote.slice(0, 300) } };
   }
 
+  // A renewal price counts only from a verified quote that shows that very
+  // amount and names the same plan as the price (an add-on's or another
+  // plan's renewal must not stand in for this one).
+  const pricePlan = planNamesIn(out.price_today.quote ?? out.recurring_price.quote, out);
+  const samePlan = (q: string) => {
+    const names = planNamesIn(q, out);
+    const same = (a: string, b: string) => a.includes(b) || b.includes(a);
+    if (pricePlan.length === 0) return true;
+    return names.length > 0 && names.every((n) => pricePlan.some((p) => same(n, p)));
+  };
+  if (out.renewal_price !== undefined || out.renewal_period !== undefined) {
+    const rp = out.renewal_price;
+    const per = out.renewal_period;
+    const ok =
+      !!rp && rp.value !== null && !!rp.quote && rp.value > 0 &&
+      onPage(rp.quote) && quoteShowsAmount(rp.value, rp.quote) && samePlan(rp.quote) &&
+      !!per && per.value !== null && !!per.quote && onPage(per.quote);
+    if (!ok) out = { ...out, renewal_price: undefined, renewal_period: undefined };
+  }
+
   // A stated renewal price after an intro term (from verified text only).
   if (pageText && out.renewal_price === undefined) {
     for (const t of [...priceQuotes.filter(onPage), ...sentences]) {
@@ -301,7 +347,7 @@ export function normaliseExtraction(ex: Extraction, pageText?: string): Extracti
       if (!m) continue;
       const value = Number(m[1].replace(/,/g, ""));
       const period = m[2] ? (RENEWAL_PERIOD[m[2].toLowerCase()] ?? null) : null;
-      if (!Number.isFinite(value) || value <= 0 || !period) continue;
+      if (!Number.isFinite(value) || value <= 0 || !period || !samePlan(t)) continue;
       out = { ...out, renewal_price: { value, quote: t }, renewal_period: { value: period, quote: t } };
       break;
     }

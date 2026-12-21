@@ -54,8 +54,11 @@ export function evaluate(
     const chargedNow = prepaid !== null && !upfrontUnknown ? (today ?? recurring) : today;
     // An intro price today hides the real charge: judge the larger of today's
     // charge and the next regular charge of a prepaid term.
+    // A prepaid year at a promo price ("$29.99 first yr") is judged by today's
+    // charge; its renewal is a year away and shown as a note below.
     const intro = introPrice(ex);
-    const nextCharge = intro && prepaid !== null && !upfrontUnknown ? intro.regular : null;
+    const yearAway = (annualIntro(ex)?.termMonths ?? 0) >= 12;
+    const nextCharge = intro && prepaid !== null && !upfrontUnknown && !yearAway ? intro.regular : null;
     if (nextCharge !== null && nextCharge > rules.monthly_budget_usd && !overMonthly) {
       reasons.push({
         rule: "monthly_budget_usd",
@@ -101,7 +104,18 @@ export function evaluate(
 
   // 1a. Intro price: always show what it renews at.
   const introNote = introPrice(ex);
-  if (introNote) {
+  const annual = annualIntro(ex);
+  if (annual && annual.termMonths !== null && annual.termMonths >= 12) {
+    const over = isUsd && annual.regular > rules.monthly_budget_usd;
+    reasons.push({
+      rule: "intro_price",
+      severity: "info",
+      message: `Intro price: ${fmt(annual.today)} for the first year. Renews at ${fmt(annual.regular)}/year after the first year${
+        over ? `, above your spending limit of $${rules.monthly_budget_usd} per purchase. Cancel or re-check before it renews` : ""
+      }.`,
+      evidence: ex.renewal_price?.quote ?? q(ex.recurring_price) ?? q(ex.price_today),
+    });
+  } else if (introNote) {
     reasons.push({
       rule: "intro_price",
       severity: "info",
@@ -382,6 +396,8 @@ export function computeCosts(ex: Extraction): CostSummary {
   const fmt = (n: number) => formatAmount(n, currency);
   let firstYear: number | null = null;
   let renewalMissing = false;
+  let estimate = false;
+  let renewalNote: string | null = null;
   const parts: string[] = [];
   const trialDays = ex.trial_days.value ?? 0;
   const noCardTrial =
@@ -426,10 +442,22 @@ export function computeCosts(ex: Extraction): CostSummary {
       } else {
         parts.push(`${fmt(today)} today`);
         if (perYear > 1) parts.push(`${perYear - 1} × ${fmt(recurring)}`);
-        else if (today < recurring - 0.005) {
+      }
+      // An annual charge today at a lower price than what follows: the higher
+      // charge counts only if it falls within the first 12 months.
+      const later = annualIntro(ex);
+      if (later) {
+        if (later.termMonths !== null && later.termMonths >= 12) {
+          firstYear = later.today;
+          parts.length = 0;
+          parts.push(`${fmt(later.today)} for the first year`);
+          renewalNote = `Renews at ${fmt(later.regular)}/year after the first year.`;
+        } else {
           // "$1 today, then $2,400 per year": the regular charge comes within the year.
-          firstYear += recurring;
-          parts.push(`${fmt(recurring)} at renewal`);
+          firstYear = later.today + later.regular;
+          parts.length = 0;
+          parts.push(`${fmt(later.today)} today`, `${fmt(later.regular)} at renewal`);
+          if (later.termMonths === null) estimate = true;
         }
       }
     }
@@ -455,6 +483,7 @@ export function computeCosts(ex: Extraction): CostSummary {
       }
     }
     for (const f of unpriced) parts.push(`${f.name.trim().toLowerCase() || "a required cost"} (amount not shown)`);
+    if (estimate) parts.push("estimate: the page doesn't say how long today's price lasts");
   }
 
   return {
@@ -462,6 +491,8 @@ export function computeCosts(ex: Extraction): CostSummary {
     first_year_total: firstYear,
     first_year_breakdown: firstYear !== null && parts.length > 0 ? parts.join(" + ") : null,
     first_year_is_minimum: firstYear !== null && (unpriced.length > 0 || renewalMissing),
+    first_year_is_estimate: firstYear !== null && estimate,
+    renewal_note: firstYear !== null ? renewalNote : null,
     upfront_charge_unknown: false,
   };
 }
@@ -486,6 +517,49 @@ export function introPrice(ex: Extraction): { today: number; regular: number } |
   if (ex.usage_based?.value === true || today === null || regular === null) return null;
   if (ex.trial_converts_on_or_after.value !== null && today === 0) return null;
   return today > 0 && today < regular - 0.005 ? { today, regular } : null;
+}
+
+/**
+ * An annual plan charged today at a lower price than the charge that follows
+ * (the regular recurring price, or a stated renewal price), with how many
+ * months today's charge covers: >= 12 means the higher charge is a year away;
+ * null means the page doesn't say.
+ */
+export function annualIntro(ex: Extraction): { today: number; regular: number; termMonths: number | null } | null {
+  if (ex.usage_based?.value === true || ex.billing_period.value !== "annual") return null;
+  const today = ex.price_today.value;
+  if (today === null || today <= 0) return null;
+  const renewal = ex.renewal_price?.value ?? null;
+  const renewalAnnual = renewal !== null && (ex.renewal_period?.value ?? "annual") === "annual";
+  const regular =
+    renewalAnnual && renewal! > today + 0.005
+      ? renewal!
+      : ex.recurring_price.value !== null && ex.recurring_price.value > today + 0.005
+        ? ex.recurring_price.value
+        : null;
+  return regular === null ? null : { today, regular, termMonths: chargeTermMonths(ex) };
+}
+
+const FIRST_YEAR = /\b(?:first|1st)\s+(?:yr|year)\b|\bfor\s+(?:the\s+first\s+|a\s+|one\s+|1\s+)(?:yr|year)\b|\byear\s+(?:one|1)\b|\b(?:first|for)\s+12\s+months\b/i;
+const MONTHS_TERM = /\b(?:first|for(?:\s+the\s+first)?)\s+(\d{1,2})\s+months?\b/i;
+const SHORT_TERM = /\b\d+[- ]?(?:days?|weeks?)\b(?!\s*(?:money|refund|guarantee|return))|\btrial\b/i;
+
+/**
+ * Months that today's charge covers, from the page's own words: a trial or a
+ * term in days or weeks is short (under a month); "first yr" is 12. null when
+ * the page doesn't say.
+ */
+export function chargeTermMonths(ex: Extraction): number | null {
+  const trial = ex.trial_days.value ?? 0;
+  if (trial > 0) return Math.floor(trial / 30);
+  const text = [ex.price_today.quote, ex.recurring_price.quote, ex.billing_period.quote, ex.trial_converts_on_or_after.quote]
+    .filter(Boolean)
+    .join(" ");
+  if (FIRST_YEAR.test(text)) return 12;
+  const m = text.match(MONTHS_TERM);
+  if (m) return Number(m[1]);
+  if (SHORT_TERM.test(text)) return 0;
+  return null;
 }
 
 /** "for 6 months" (a term), as opposed to "every 6 months" (a period that repeats). */
