@@ -75,7 +75,7 @@ Health score: **88 / 100 (B)**. Console clean except errors deliberately provoke
 
 Balanced default rules, URL only (no intent), one request per URL, 2 s pace, no sign-up, no attempt to bypass any refusal. "Read myself" = fetched the page's HTML separately and read the price/terms text.
 
-Counts: **RIGHT 10 · WRONG 5 · COULDN'T READ 5**
+Counts: **RIGHT 9 · WRONG 5 · COULDN'T READ 6** (corrected after a recount of the table below)
 
 | # | URL | Verdict | My reading | Exact quote from the page |
 |---|-----|---------|-----------|---------------------------|
@@ -103,7 +103,7 @@ Counts: **RIGHT 10 · WRONG 5 · COULDN'T READ 5**
 Notes:
 - Three sites refused automated access (ADT, Adobe, Canva → HTTP 403, surfaced as 424 from `/api/check` with a clear paste/extension message). Not bypassed.
 - Three sites (Netflix, NYT, 1Password) yielded no readable price; Guardrail's "couldn't find a price" ASK is the safe answer, not a false verdict.
-- Accuracy on readable pages: 10 of 15 right (67%). The failure pattern is consistent: multi-plan pages where the model latches onto a feature/nav snippet or a billing-frequency word instead of the headline plan price, plus one trial attached to the wrong plan.
+- Accuracy on readable pages: 9 of 14 right (64%). The failure pattern is consistent: multi-plan pages where the model latches onto a feature/nav snippet or a billing-frequency word instead of the headline plan price, plus one trial attached to the wrong plan.
 
 ---
 
