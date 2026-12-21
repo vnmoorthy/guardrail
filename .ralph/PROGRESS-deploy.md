@@ -60,3 +60,11 @@ human in this run; the non-interactive path and the unit tests were.
   the sections this lane may edit.
 - The Windows paths (node + tsx/dist/cli.mjs for MCP, quoting with "", `shell: true` for npm/claude)
   were written for Windows but not run on Windows.
+
+## ⚠ Lockfile conflict to resolve before the next commit of package*.json
+After this lane's commits, another lane added `tldts` in the working tree and its `npm install`
+rewrote package-lock.json from the owner's node_modules, **dropping `@playwright/test`** while
+package.json still lists it. If committed as is, `npm ci` (CI, `npm run setup`, Docker) will fail
+with "package.json and package-lock.json are not in sync". Fix in the owner's folder (not `npm ci`):
+`npm install` — it re-adds @playwright/test and keeps tldts — then commit both files together.
+I left those uncommitted changes untouched.
