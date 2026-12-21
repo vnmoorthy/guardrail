@@ -1,6 +1,6 @@
-Build the **live demo page** for Guardrail: a judge or shopper opens one link and tries it in ten seconds, with no install and no key. Time box: 20 minutes. Work through Fireworks Nexus (the bar must say Nexus Auto; if it doesn't, stop and say so). Don't ask questions. Never print or commit a key.
+Build the **live demo page** for Guardrail: a judge or shopper opens one link and tries it in ten seconds, with no install and no key. Time box: 20 minutes. You are in a separate clone on branch live-demo: work only here, never touch port 3000. Don't ask questions. Never print or commit a key.
 
-Setup: `git checkout main && git pull`, then `git checkout -b jason/live-demo`. Run `npm ci` if packages changed.
+Setup: run `npm ci` first.
 You may only add or edit: `playground/`, `docs/index.html`, `docs/playground.js`, `docs/playground.css`, `docs/.nojekyll`, and one `"playground"` script in `package.json`. Don't touch `src/`, `mcp/`, `extension/`, `README.md` or other files.
 
 What to build
@@ -13,4 +13,4 @@ What to build
 7. Look and feel: use the app's colours, fonts and stamp style from `src/app/globals.css`. Light and dark mode. No horizontal scrolling at 375px. Every control works with the keyboard and has a label. No trackers, no external scripts or fonts, no network requests.
 
 Check it: serve `docs/` with `npx --yes serve docs -l 4173` or `python3 -m http.server 4173 -d docs`, open it, and confirm: Coursera is Ask me on Balanced and Block on Strict; ADT is Block; the ebook is Allow on Balanced; no console errors; it works at 375px. Run `npm run typecheck` and `npm test`.
-Finish: commit, push `jason/live-demo`, open a pull request titled "Live demo page", and say in it exactly what you tested. Don't merge it and don't turn on GitHub Pages: Moorthy's side reviews and publishes it.
+LOOK at screenshots of the finished page at 1440px and 375px, light and dark, and fix what looks off. Save them to /private/tmp/claude-501/s/537852512326/scratchpad/live-1440.png and live-375.png. Commit each step. Don't push, don't publish and don't turn on GitHub Pages.
