@@ -1,10 +1,10 @@
 import { ensureEnv } from "./env";
 import { GuardrailError, isGuardrailError } from "./errors";
 import { fetchPage, htmlToReadableText, trimForLlm } from "./extract";
-import { normaliseExtraction, verifyEvidence } from "./evidence";
+import { normaliseExtraction, quoteShowsAmount, verifyEvidence } from "./evidence";
 import { AI_TEXT_CATCH, findInstructionsToAi } from "./injection";
 import { extractTerms } from "./llm";
-import { computeCosts, evaluate } from "./rules-engine";
+import { computeCosts, evaluate, exitTerms, planRows } from "./rules-engine";
 import { appendLog, loadRules } from "./store";
 import type {
   CheckRequest,
@@ -164,6 +164,8 @@ export async function runCheck(
     intent: req.intent,
     trial_days: extraction.trial_days.value,
     text_trimmed: trimmed,
+    exit: exitTerms(extraction),
+    plans: planRows(extraction),
   };
 }
 
@@ -249,6 +251,17 @@ export function applyEvidenceCheck(
     early_termination_fee: strip(ex.early_termination_fee),
     cancel_method: strip(ex.cancel_method),
     auto_renew: strip(ex.auto_renew),
+    ...(ex.refund_window ? { refund_window: unverifiedFields.has("refund_window") ? { ...ex.refund_window, quote: null } : ex.refund_window } : {}),
+    ...(ex.plans
+      ? {
+          plans: ex.plans.filter(
+            (p) => p.quote && !unverified.has(p.quote) && p.price !== null && quoteShowsAmount(p.price, p.quote)
+          ),
+        }
+      : {}),
+    // Fees and catches whose quote is a template placeholder or not on the page lose the quote.
+    added_fees: ex.added_fees.map((f) => (unverified.has(f.quote) ? { ...f, quote: "" } : f)),
+    other_catches: ex.other_catches.filter((c) => !unverified.has(c.quote)),
   };
   return { extraction, decision, reasons };
 }

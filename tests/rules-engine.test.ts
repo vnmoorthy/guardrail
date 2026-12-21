@@ -22,11 +22,12 @@ describe("evaluate", () => {
     expect(evaluate(ex, rules()).decision).toBe("ALLOW");
   });
 
-  it("normalises annual prices to a monthly cost for the budget", () => {
+  it("judges a prepaid annual price by the amount charged, not a monthly share (bug 3)", () => {
     const ex = extraction({ recurring_price: ev(600), billing_period: ev("annual" as const) });
     const r = evaluate(ex, rules({ allow_subscriptions: "allow" }));
-    expect(r.reasons.find((x) => x.rule === "monthly_budget_usd")).toBeUndefined();
-    expect(r.decision).toBe("ALLOW");
+    expect(r.reasons.find((x) => x.rule === "monthly_budget_usd")?.message).toContain("$600.00 today for 12 months up front");
+    expect(r.reasons.find((x) => x.rule === "prepaid")?.message).toContain("You pay for 12 months up front");
+    expect(r.decision).toBe("BLOCK");
   });
 
   it("ASKs for a monthly subscription when the policy is ask", () => {
@@ -160,7 +161,7 @@ describe("evaluate", () => {
 describe("computeCosts", () => {
   it("one-time purchase: first year = price today", () => {
     const c = computeCosts(extraction({ price_today: ev(29.99), billing_period: ev("one_time" as const) }));
-    expect(c).toEqual({ currency: "USD", due_today: 29.99, recurring: null, billing_period: "one_time", first_year_total: 29.99, first_year_breakdown: "$29.99" });
+    expect(c).toMatchObject({ currency: "USD", due_today: 29.99, recurring: null, billing_period: "one_time", first_year_total: 29.99, first_year_breakdown: "$29.99", first_year_is_minimum: false });
   });
 
   it("monthly plan paid today: 12 payments in the first year", () => {

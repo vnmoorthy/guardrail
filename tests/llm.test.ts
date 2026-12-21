@@ -137,7 +137,7 @@ describe("normaliseModelOutput (F34)", () => {
   });
   it("keeps fees and add-ons that lack a quote, since they can change the verdict", () => {
     const ex = parse({ added_fees: [{ name: "Service fee", amount: 10, quote: null }], pre_ticked_addons: [{ name: "Insurance" }] });
-    expect(ex.added_fees).toEqual([{ name: "Service fee", amount: 10, quote: "" }]);
+    expect(ex.added_fees).toEqual([{ name: "Service fee", amount: 10, percent: null, quote: "" }]);
     expect(ex.pre_ticked_addons).toEqual([{ name: "Insurance", price_impact: null, quote: "" }]);
   });
   it("reads null lists, null fields and blank strings as not found", () => {

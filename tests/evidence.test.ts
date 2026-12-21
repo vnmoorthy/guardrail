@@ -78,17 +78,34 @@ describe("per-month price billed annually", () => {
     expect(isQuotedPerMonth(599.88, "$599.88/yr ($49.99/mo)")).toBe(false);
   });
 
-  it("fixes $499/month billed annually: budget blocks and first year is $5,988", () => {
+  it("$499/month billed annually without the yearly charge: budget blocks, yearly charge flagged as not shown (bug 5)", () => {
     const raw = extraction({
       price_today: ev(499, "Premium plan $499/month billed annually"),
       recurring_price: ev(499, "Premium plan $499/month billed annually"),
       billing_period: ev("annual" as const, "billed annually"),
     });
+    const ex = normaliseExtraction(raw);
+    expect(ex.billing_period.value).toBe("monthly");
+    expect(ex.upfront_months?.value).toBe(12);
+    const c = computeCosts(ex);
+    expect(c.first_year_total).toBeNull();
+    expect(c.upfront_charge_unknown).toBe(true);
+    expect(c.due_today).toBeNull();
+    const r = evaluate(ex, rules());
+    expect(r.reasons.map((x) => x.rule)).toContain("monthly_budget_usd");
+    expect(r.reasons.find((x) => x.rule === "prepaid")?.message).toContain("doesn't show the amount charged");
+    expect(r.reasons.map((x) => x.rule)).not.toContain("max_commitment_months");
+  });
+
+  it("annual plan billed monthly stays a 12-month commitment", () => {
+    const raw = extraction({
+      recurring_price: ev(22.99, "US$22.99/mo, annual, billed monthly"),
+      billing_period: ev("annual" as const, "annual, billed monthly"),
+    });
     const ex = fixPerMonthBilledAnnually(raw);
     expect(ex.billing_period.value).toBe("monthly");
     expect(ex.commitment_months.value).toBe(12);
-    expect(computeCosts(ex).first_year_total).toBe(5988);
-    expect(evaluate(ex, rules()).reasons.map((r) => r.rule)).toContain("monthly_budget_usd");
+    expect(evaluate(ex, rules()).reasons.map((r) => r.rule)).toContain("max_commitment_months");
   });
 
   it("leaves a genuine annual price alone", () => {

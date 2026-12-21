@@ -74,14 +74,53 @@ export const ExtractionSchema = z.object({
     z.object({
       name: z.string(),
       amount: z.number().nullable(),
+      /** Set when the fee is a percentage ("2% transaction fee"): never a dollar amount. */
+      percent: z.number().nullable().optional().catch(null),
       quote: itemQuote,
     })
   ),
   other_catches: z.array(
     z.object({ name: z.string(), quote: itemQuote })
   ),
+  /**
+   * The amount actually charged at once when the page shows a per-month
+   * figure for a term billed up front ("$95.88 billed annually"). Fields
+   * below are optional so results saved before they existed still parse.
+   */
+  billed_upfront_total: evidenced(z.number()).optional().catch(undefined),
+  /** Months the up-front charge covers ("billed every 15 months" = 15). */
+  upfront_months: evidenced(z.number().int()).optional().catch(undefined),
+  /** True when the price is metered ("billed per second", "per 1K tokens"), not a fixed charge. */
+  usage_based: evidenced(z.boolean()).optional().catch(undefined),
+  /** False when the trial says "no credit card required": it cannot convert to paid by itself. */
+  trial_requires_card: evidenced(z.boolean()).optional().catch(undefined),
+  /** Refund window or guarantee in the page's words, e.g. "14-day money-back guarantee". */
+  refund_window: evidenced(z.string()).optional().catch(undefined),
+  /** Other plans or billing options on the page (up to 4), each with its own price. */
+  plans: z
+    .array(
+      z.object({
+        name: z.string(),
+        price: z.number().nullable(),
+        period: BillingPeriod.catch("other"),
+        quote: itemQuote,
+      })
+    )
+    .max(8)
+    .optional()
+    .catch(undefined),
 });
 export type Extraction = z.infer<typeof ExtractionSchema>;
+
+/** Most stores a blocked or trusted list may hold. */
+export const MAX_STORES = 100;
+
+/** A registrable domain as stored in a store list: lower-case, at least one dot, no scheme or path. */
+export const StoreDomain = z
+  .string()
+  .min(3)
+  .max(253)
+  .regex(/^(?!-)[a-z0-9-]+(?:\.[a-z0-9-]+)+$/, "must be a domain like example.com");
 
 export const RulesSchema = z.object({
   monthly_budget_usd: z.number().positive(),
@@ -90,6 +129,18 @@ export const RulesSchema = z.object({
   block_if_early_termination_fee: z.boolean(),
   max_added_fees_percent: z.number().min(0).max(100),
   require_trial_reminder: z.boolean(),
+  /**
+   * Spending controls (src/lib/controls.ts). All optional so rules files saved
+   * before they existed keep loading; absent means off / empty.
+   */
+  /** Cap on this calendar month's confirmed purchases plus this one, in USD; null or absent = off. */
+  monthly_total_usd: z.number().positive().max(1_000_000).nullable().optional(),
+  /** Registrable domains ("adt.com") that are always blocked, subdomains included. */
+  blocked_stores: z.array(StoreDomain).max(MAX_STORES).optional(),
+  /** Registrable domains whose subscriptions get a note instead of "ask before subscribing". */
+  trusted_stores: z.array(StoreDomain).max(MAX_STORES).optional(),
+  /** While true, every agent (MCP) check is blocked without a model call. */
+  agent_purchases_paused: z.boolean().optional(),
 });
 export type Rules = z.infer<typeof RulesSchema>;
 
@@ -122,6 +173,34 @@ export type CostSummary = {
    * "$599.00 today + 11 × $49.99". null when there is no total.
    */
   first_year_breakdown: string | null;
+  /** True when a required cost has no amount on the page, so the total is at least this much. */
+  first_year_is_minimum?: boolean;
+  /** Months paid for up front today (prepaid term), or null. */
+  prepaid_months?: number | null;
+  /** True when the page shows a per-month figure for an up-front term but not the amount actually charged. */
+  upfront_charge_unknown?: boolean;
+  /** True when the price is metered, so nothing fixed is due today. */
+  usage_based?: boolean;
+};
+
+/** One way out of the purchase: a plain sentence and the page's own words, or null when the page is silent. */
+export type ExitTerm = { text: string; quote: string } | null;
+
+/** "How do I get out?": built by code from verified quotes only. */
+export type ExitTerms = {
+  refund: ExitTerm;
+  cancel: ExitTerm;
+  early_exit: ExitTerm;
+};
+
+/** A plan on the page, priced by code from a verified quote. */
+export type PlanRow = {
+  name: string;
+  price: number;
+  period: BillingPeriod;
+  first_year: number;
+  quote: string;
+  cheapest: boolean;
 };
 
 export type CheckResult = {
@@ -142,6 +221,10 @@ export type CheckResult = {
   trial_days?: number | null;
   /** True when the page text was trimmed to fit the model's input budget. */
   text_trimmed: boolean;
+  /** Refund, cancellation and early-exit terms (optional for older servers). */
+  exit?: ExitTerms;
+  /** Plans side by side, when the page offers two or more with verified prices. */
+  plans?: PlanRow[];
 };
 
 export const MAX_PAGE_TEXT_CHARS = 200_000;

@@ -1,4 +1,4 @@
-import type { CostSummary, Decision, Extraction, Reason, Rules } from "./types";
+import type { BillingPeriod, CostSummary, Decision, ExitTerms, Extraction, PlanRow, Reason, Rules } from "./types";
 
 /**
  * Deterministic rules engine. Plain TypeScript, no LLM: same extraction + same
@@ -34,33 +34,69 @@ export function evaluate(
     });
   }
 
-  // 1. Spending limit: what a period costs, and what is charged today.
-  const monthlyCost = recurring !== null ? toMonthly(recurring, period) : null;
+  // 1. Spending limit: what a period costs, and what is charged today. A
+  // prepaid term is judged by the amount charged today, not a monthly share.
+  const prepaid = prepaidMonths(ex);
+  const upfrontUnknown = isUpfrontChargeUnknown(ex);
+  const monthlyCost = recurring !== null && prepaid === null ? toMonthly(recurring, period) : null;
   if (isUsd) {
     const overMonthly = monthlyCost !== null && monthlyCost > rules.monthly_budget_usd;
     if (overMonthly) {
       reasons.push({
         rule: "monthly_budget_usd",
         severity: "block",
-        message: `Costs ${fmt(monthlyCost)} a month — above your spending limit of $${rules.monthly_budget_usd} per purchase.`,
+        message: upfrontUnknown
+          ? `Shown as ${fmt(monthlyCost)} a month but billed for ${plural(prepaid ?? 12, "month")} up front — already above your spending limit of $${rules.monthly_budget_usd} per purchase.`
+          : `Costs ${fmt(monthlyCost)} a month — above your spending limit of $${rules.monthly_budget_usd} per purchase.`,
         evidence: q(ex.recurring_price) ?? q(ex.price_today),
       });
     }
+    const chargedNow = prepaid !== null && !upfrontUnknown ? (today ?? recurring) : today;
     if (
-      today !== null &&
-      today > rules.monthly_budget_usd &&
-      !(overMonthly && monthlyCost !== null && today <= monthlyCost + 0.005)
+      chargedNow !== null &&
+      chargedNow > rules.monthly_budget_usd &&
+      !(overMonthly && monthlyCost !== null && chargedNow <= monthlyCost + 0.005)
     ) {
       reasons.push({
         rule: "monthly_budget_usd",
         severity: "block",
         message:
-          recurring !== null
-            ? `Charges ${fmt(today)} today — above your spending limit of $${rules.monthly_budget_usd} per purchase.`
-            : `Costs ${fmt(today)} — above your spending limit of $${rules.monthly_budget_usd} per purchase.`,
+          prepaid !== null
+            ? `Charges ${fmt(chargedNow)} today for ${plural(prepaid, "month")} up front — above your spending limit of $${rules.monthly_budget_usd} per purchase.`
+            : recurring !== null
+              ? `Charges ${fmt(chargedNow)} today — above your spending limit of $${rules.monthly_budget_usd} per purchase.`
+              : `Costs ${fmt(chargedNow)} — above your spending limit of $${rules.monthly_budget_usd} per purchase.`,
         evidence: q(ex.price_today) ?? q(ex.recurring_price),
       });
     }
+  }
+  if (prepaid !== null) {
+    reasons.push(
+      upfrontUnknown
+        ? {
+            rule: "prepaid",
+            severity: "ask",
+            message: `The page shows ${recurring !== null ? `${fmt(recurring)} a month` : "a monthly price"} but bills ${plural(prepaid, "month")} up front, and doesn't show the amount charged. Check the total at checkout.`,
+            evidence: q(ex.upfront_months ?? { value: null, quote: null }) ?? q(ex.recurring_price),
+          }
+        : {
+            rule: "prepaid",
+            severity: "info",
+            message: `You pay for ${plural(prepaid, "month")} up front. That is paid in advance, not a contract to keep paying.`,
+            evidence: q(ex.recurring_price) ?? q(ex.billing_period),
+          }
+    );
+  }
+
+  // 1b. Metered prices: nothing fixed is due today.
+  const usage = ex.usage_based?.value === true;
+  if (usage) {
+    reasons.push({
+      rule: "usage_based",
+      severity: "ask",
+      message: "Priced by usage: nothing fixed is due today, and the bill depends on how much you use. Set a usage cap with the seller if you can.",
+      evidence: ex.usage_based?.quote ?? null,
+    });
   }
 
   // 2. Subscriptions policy
@@ -83,16 +119,19 @@ export function evaluate(
     }
   }
 
-  // 3. Maximum commitment
+  // 3. Maximum commitment: only a contract with payments still to make after
+  // today, or with a cost to leave early, locks you in. A prepaid term doesn't.
   const months = ex.commitment_months.value;
-  if (months !== null && months > rules.max_commitment_months) {
+  const lockIn = lockInMonths(ex);
+  if (lockIn !== null && lockIn > rules.max_commitment_months) {
     reasons.push({
       rule: "max_commitment_months",
       severity: "block",
-      message: `This locks you in for ${plural(months, "month")}; your maximum commitment is ${plural(rules.max_commitment_months, "month")}.`,
+      message: `This locks you in for ${plural(lockIn, "month")}; your maximum commitment is ${plural(rules.max_commitment_months, "month")}.`,
       evidence: q(ex.commitment_months),
     });
   }
+  void months;
 
   // 4. Early termination fee
   if (rules.block_if_early_termination_fee && ex.early_termination_fee.value !== null) {
@@ -132,8 +171,16 @@ export function evaluate(
     }
   }
 
-  // 6. Free trial → ask + remind before it converts
-  if (ex.trial_converts_on_or_after.value !== null) {
+  // 6. Free trial → ask + remind before it converts. A trial that takes no
+  // card can't turn into a paid plan by itself.
+  if (ex.trial_converts_on_or_after.value !== null && ex.trial_requires_card?.value === false) {
+    reasons.push({
+      rule: "require_trial_reminder",
+      severity: "info",
+      message: "Free trial with no credit card required: it can't turn into a paid plan by itself.",
+      evidence: ex.trial_requires_card?.quote ?? q(ex.trial_converts_on_or_after),
+    });
+  } else if (ex.trial_converts_on_or_after.value !== null) {
     reasons.push({
       rule: "require_trial_reminder",
       severity: rules.require_trial_reminder ? "ask" : "info",
@@ -173,12 +220,11 @@ export function evaluate(
   }
 
   // 10. Nothing to check against: never ALLOW a page whose price we couldn't find.
-  if (today === null && recurring === null) {
+  if (today === null && recurring === null && !usage) {
     reasons.push({
       rule: "price_found",
       severity: "ask",
-      message:
-        "Guardrail couldn't find a price on this page. Check the total yourself, or run the check on the checkout page.",
+      message: NO_PRICE_MESSAGE,
       evidence: null,
     });
   }
@@ -201,6 +247,45 @@ export function evaluate(
   return { decision, reasons };
 }
 
+/** Shown when no price was found; checkers use it to offer the paste box. */
+export const NO_PRICE_MESSAGE =
+  "Guardrail couldn't find a price on this page. The page may load its prices with JavaScript, which Guardrail doesn't run: paste the pricing text, use the Chrome extension on the page, or check the total yourself.";
+
+const MONTHS_PER_PERIOD: Partial<Record<string, number>> = { quarterly: 3, semiannual: 6, annual: 12 };
+
+/**
+ * Months paid for in advance by one charge, or null when this isn't a
+ * prepaid term. A cost to leave early makes it a contract, not prepayment.
+ */
+export function prepaidMonths(ex: Extraction): number | null {
+  if (ex.usage_based?.value === true) return null;
+  if (ex.early_termination_fee.value !== null) return null;
+  const period = ex.billing_period.value;
+  const upfront = ex.upfront_months?.value ?? null;
+  if (upfront !== null && upfront > 1 && (period === "monthly" || period === "other" || (period && MONTHS_PER_PERIOD[period]))) {
+    return upfront;
+  }
+  return period ? (MONTHS_PER_PERIOD[period] ?? null) : null;
+}
+
+/** A per-month figure shown for a term billed up front, with the real charge missing. */
+export function isUpfrontChargeUnknown(ex: Extraction): boolean {
+  const upfront = ex.upfront_months?.value ?? null;
+  return ex.billing_period.value === "monthly" && upfront !== null && upfront > 1 && prepaidMonths(ex) !== null;
+}
+
+/**
+ * Months the buyer is bound to keep paying: the stated commitment when there
+ * is an early-exit cost or when it runs past what today's charge covers.
+ */
+export function lockInMonths(ex: Extraction): number | null {
+  const months = ex.commitment_months.value;
+  if (months === null) return null;
+  if (ex.early_termination_fee.value !== null) return months;
+  const covered = prepaidMonths(ex) ?? 1;
+  return months > covered ? months : null;
+}
+
 const PERIODS_PER_YEAR: Partial<Record<string, number>> = {
   weekly: 52,
   biweekly: 26,
@@ -218,19 +303,47 @@ const round2 = (n: number) => Math.round(n * 100) / 100;
  * that accounts for a free trial delaying the first recurring charge.
  */
 export function computeCosts(ex: Extraction): CostSummary {
-  const today = ex.price_today.value;
-  const recurring = ex.recurring_price.value;
-  const period = ex.billing_period.value;
+  const usage = ex.usage_based?.value === true;
+  const today = usage ? null : ex.price_today.value;
+  const recurring = usage ? null : ex.recurring_price.value;
+  const period = usage ? null : ex.billing_period.value;
+  const currency = currencyOf(ex);
+  const prepaid = prepaidMonths(ex);
+  const upfrontUnknown = isUpfrontChargeUnknown(ex);
+  const base = {
+    currency,
+    due_today: today,
+    recurring,
+    billing_period: period,
+    prepaid_months: prepaid,
+    usage_based: usage,
+  };
+  if (usage || upfrontUnknown) {
+    return {
+      ...base,
+      due_today: upfrontUnknown && today !== null && recurring !== null && near(today, recurring) ? null : today,
+      first_year_total: null,
+      first_year_breakdown: null,
+      upfront_charge_unknown: upfrontUnknown,
+      first_year_is_minimum: false,
+    };
+  }
   // Fees already inside a quoted "total due today" must not be counted twice.
+  // Percentage fees depend on sales, so they are never added as dollars.
   const fees = feesIncludedInToday(ex) ? 0 : addedFeesTotal(ex);
+  const unpriced = ex.added_fees.filter((f) => f.amount === null && (f.percent ?? null) === null);
   const perYear = period ? PERIODS_PER_YEAR[period] : undefined;
 
-  const currency = currencyOf(ex);
   const fmt = (n: number) => formatAmount(n, currency);
   let firstYear: number | null = null;
   const parts: string[] = [];
-  if (recurring !== null && perYear) {
-    const trialDays = ex.trial_days.value ?? 0;
+  const trialDays = ex.trial_days.value ?? 0;
+  const noCardTrial =
+    ex.trial_requires_card?.value === false && ex.trial_converts_on_or_after.value !== null && (today ?? 0) === 0;
+  if (noCardTrial) {
+    firstYear = 0;
+    parts.push(`${fmt(0)}: no card is taken, so the trial can't convert by itself`);
+  } else if (recurring !== null && perYear) {
     // A trial delays the first charge only when nothing is charged today.
     const inTrial = today === 0 || (today === null && trialDays > 0);
     if (inTrial) {
@@ -254,7 +367,10 @@ export function computeCosts(ex: Extraction): CostSummary {
     }
   } else if (today !== null) {
     firstYear = today;
-    parts.push(fmt(today));
+    parts.push(prepaid !== null && prepaid > 12 ? `${fmt(today)} for ${plural(prepaid, "month")}` : fmt(today));
+  } else if (recurring !== null && prepaid !== null) {
+    firstYear = recurring;
+    parts.push(`${fmt(recurring)} for ${plural(prepaid, "month")}`);
   }
   if (firstYear !== null) {
     firstYear = round2(firstYear + fees);
@@ -264,17 +380,19 @@ export function computeCosts(ex: Extraction): CostSummary {
         named.length === 1 ? `${fmt(fees)} ${named[0].name.trim().toLowerCase() || "fees"}` : `${fmt(fees)} fees`
       );
     }
+    for (const f of unpriced) parts.push(`${f.name.trim().toLowerCase() || "a required cost"} (amount not shown)`);
   }
 
   return {
-    currency,
-    due_today: today,
-    recurring,
-    billing_period: period,
+    ...base,
     first_year_total: firstYear,
     first_year_breakdown: firstYear !== null && parts.length > 0 ? parts.join(" + ") : null,
+    first_year_is_minimum: firstYear !== null && unpriced.length > 0,
+    upfront_charge_unknown: false,
   };
 }
+
+const near = (a: number, b: number) => Math.abs(a - b) <= Math.max(0.02, b * 0.005);
 
 /**
  * The early-termination fee as words that fit "Cancelling early costs …":
@@ -355,4 +473,76 @@ export function isStricterOrEqual<K extends keyof Rules>(name: K, before: Rules[
     default:
       return false;
   }
+}
+
+/** Shown wherever the page says nothing about a way out. */
+export const EXIT_NOT_STATED = "Not stated on this page. Ask the seller.";
+
+const CANCEL_TEXT: Record<string, string> = {
+  self_serve: "Cancel online, in your account or settings.",
+  email: "Cancel by email.",
+  chat: "Cancel through live chat.",
+  phone: "Cancel by phone only.",
+  mail: "Cancel by post only.",
+  other: "The page describes how to cancel.",
+};
+
+/**
+ * "How do I get out?": refund window, how to cancel and the cost of leaving
+ * early, each only when backed by a quote (pass the extraction after
+ * unverified quotes have been stripped). null means the page doesn't say.
+ */
+export function exitTerms(ex: Extraction): ExitTerms {
+  const refund = ex.refund_window;
+  const etf = ex.early_termination_fee;
+  const fee = describeFee(etf.value, (n) => formatAmount(n, currencyOf(ex)));
+  return {
+    refund:
+      refund && refund.value && refund.quote ? { text: oneSentence(refund.value), quote: refund.quote } : null,
+    cancel:
+      ex.cancel_method.value && ex.cancel_method.quote
+        ? { text: CANCEL_TEXT[ex.cancel_method.value] ?? CANCEL_TEXT.other, quote: ex.cancel_method.quote }
+        : null,
+    early_exit:
+      etf.value !== null && etf.quote
+        ? { text: fee ? `Leaving early costs ${fee}.` : "There is a fee for cancelling early.", quote: etf.quote }
+        : null,
+  };
+}
+
+const oneSentence = (s: string) => {
+  const t = s.replace(/\s+/g, " ").trim().slice(0, 120);
+  return /[.!?]$/.test(t) ? t : `${t}.`;
+};
+
+/** First-year cost of a plan at its listed price; null when the period can't be counted. */
+export function planFirstYear(price: number, period: BillingPeriod): number | null {
+  if (period === "one_time") return round2(price);
+  const perYear = PERIODS_PER_YEAR[period];
+  return perYear ? round2(price * perYear) : null;
+}
+
+/**
+ * Plans side by side: up to 4 plans whose prices are verified on the page
+ * (pass the extraction after evidence checking), with a first-year cost
+ * computed here, never by the model. The cheapest over a year is marked.
+ * Fewer than two comparable plans → [].
+ */
+export function planRows(ex: Extraction): PlanRow[] {
+  const rows = (ex.plans ?? [])
+    .filter((p) => p.price !== null && p.price >= 0 && p.quote)
+    .map((p) => ({ ...p, price: p.price as number, first_year: planFirstYear(p.price as number, p.period) }))
+    .filter((p): p is typeof p & { first_year: number } => p.first_year !== null)
+    .slice(0, 4);
+  if (rows.length < 2) return [];
+  const min = Math.min(...rows.map((r) => r.first_year));
+  const unique = rows.filter((r) => r.first_year === min).length === 1;
+  return rows.map((r) => ({
+    name: r.name,
+    price: r.price,
+    period: r.period,
+    first_year: r.first_year,
+    quote: r.quote,
+    cheapest: unique && r.first_year === min,
+  }));
 }

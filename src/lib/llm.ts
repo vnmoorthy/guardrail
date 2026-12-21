@@ -52,11 +52,18 @@ Rules:
 - Prices are plain numbers in the page's own currency (never convert). currency is the ISO 4217 code of those prices ("USD" for $ / US$, "EUR" for €, "GBP" for £, "CAD" for CA$), or null if the page shows no currency. If a page shows a range, use the cheapest the user could actually pay at checkout.
 - trial_converts_on_or_after: a short description like "7-day free trial, then $9.99/month after trial ends".
 - trial_days: the trial length in days if stated, else null.
-- commitment_months: minimum commitment. A monthly plan you can cancel anytime = 1. "Annual plan, billed monthly" or "12-month commitment" = 12. Prepaid annual = 12.
+- commitment_months: months you must KEEP PAYING after today. A monthly plan you can cancel anytime = 1. "Annual plan, billed monthly" or "12-month contract" = 12. A term paid in full up front ("$39 / year", "For 1 to 9 years: $38.38", "billed annually up front") is prepaid, not a commitment: 1, unless the page states an early-cancellation fee or further payments.
+- Prepaid terms: recurring_price is the amount actually charged per term (billing_period "annual" for a year). If the page shows only a per-month figure for a term billed up front ("$7.99/mo billed annually", "$2.99/mo for 15 months"), put that per-month figure in recurring_price with billing_period "monthly", set upfront_months to the term length (12, 15, 24…) and billed_upfront_total to the amount charged at once if the page shows it, else null.
+- The user's intent decides which plan and billing period to extract ("monthly", "annual", "cheapest"). If it doesn't say, use the option the page preselects.
+- usage_based: true when the price is metered ("billed per second", "per 1K tokens", "per GB") rather than a fixed charge; then price_today is null.
+- trial_requires_card: false when the trial says "no credit card required", true when it asks for payment details, else null.
+- A one-off top-up or credit pack is billing_period "one_time" unless it auto-recharges.
+- refund_window: the refund or money-back terms in a few words ("14-day money-back guarantee"), else null.
+- plans: up to 4 plans or billing options on the page that match what the user asked for (e.g. Basic vs Pro, or the same plan monthly vs yearly), each {"name", "price" (the number shown), "period", "quote" showing that price}. [] if the page has only one option.
 - early_termination_fee: any fee for cancelling early — a number if stated ("$59.99") or the text if partial ("50% of remaining dues"). null if none.
 - cancel_method: how you cancel. "self_serve" if the page mentions cancelling online, in your account or settings. Use "phone" or "mail" ONLY when the page says that is the only way to cancel; a phone number offered as one option ("Purchase or cancel by phone: 800-...") is not phone-only — use null if the page doesn't say how to cancel.
 - pre_ticked_addons: ONLY add-ons the page text shows are already selected, checked or included in the price by default (e.g. "[checked]", "selected", "added to your order", "included"). An optional offer the user must choose ("Add a 7-day free trial of X", "Add protection for $5") is NOT pre-ticked — leave it out.
-- added_fees: mandatory extra charges on top of the headline price (activation, service, regulatory, taxes excluded, shipping if required, resort fees, "plus $X/mo equipment"). A required equipment or installation purchase charged up front ("$599 for equipment", "installation $99 due today") is part of price_today, not an added fee. If the page shows a total due today that already includes fees, price_today is that total and the fees are still listed here.
+- added_fees: a percentage fee ("2% transaction fee") has amount null and percent 2 — never a dollar amount. A required cost without an amount on the page ("plus a one-time device cost") is listed with amount null. Mandatory extra charges on top of the headline price (activation, service, regulatory, taxes excluded, shipping if required, resort fees, "plus $X/mo equipment"). A required equipment or installation purchase charged up front ("$599 for equipment", "installation $99 due today") is part of price_today, not an added fee. If the page shows a total due today that already includes fees, price_today is that total and the fees are still listed here.
 - auto_renew: true if the plan renews automatically (default for subscriptions and trials).
 - other_catches: anything else a careful buyer would want flagged (limited-time pricing, price increases after year 1, credits that expire, waitlist).
 
@@ -73,11 +80,17 @@ Respond with a single JSON object with exactly these keys and nothing else (no m
   "cancel_method": {"value": "self_serve"|"email"|"chat"|"phone"|"mail"|"other"|null, "quote": string|null},
   "auto_renew": {"value": boolean|null, "quote": string|null},
   "pre_ticked_addons": [{"name": string, "price_impact": string|null, "quote": string}],
-  "added_fees": [{"name": string, "amount": number|null, "quote": string}],
-  "other_catches": [{"name": string, "quote": string}]
+  "added_fees": [{"name": string, "amount": number|null, "percent": number|null, "quote": string}],
+  "other_catches": [{"name": string, "quote": string}],
+  "billed_upfront_total": {"value": number|null, "quote": string|null},
+  "upfront_months": {"value": integer|null, "quote": string|null},
+  "usage_based": {"value": boolean|null, "quote": string|null},
+  "trial_requires_card": {"value": boolean|null, "quote": string|null},
+  "refund_window": {"value": string|null, "quote": string|null},
+  "plans": [{"name": string, "price": number, "period": "one_time"|"weekly"|"monthly"|"quarterly"|"semiannual"|"annual"|"other", "quote": string}]
 }
-recurring_price is the amount charged each billing_period: 22.99 with "monthly", 239.88 with "annual". A price shown per month but billed annually ("$499/month, billed annually", "US$22.99/mo, annual, billed monthly") is recurring_price 499 / 22.99 with billing_period "monthly" and commitment_months 12 — never put a per-month price with "annual". price_today is what is charged at checkout today (0 for a free trial). For a one-time purchase, billing_period is "one_time" and recurring_price is null.
-Quotes must be copied exactly from the page text (same words and numbers), short (under 200 characters), and never paraphrased.`;
+recurring_price is the amount charged each billing_period: 22.99 with "monthly", 239.88 with "annual" — never put a per-month price with "annual". "US$22.99/mo, annual, billed monthly" is recurring_price 22.99, "monthly", commitment_months 12. price_today is what is charged at checkout today (0 for a free trial). For a one-time purchase, billing_period is "one_time" and recurring_price is null.
+Quotes must be copied exactly from the page text (same words and numbers), short (under 120 characters), and never paraphrased. Never quote template placeholders such as "{price}". Keep the JSON compact.`;
 
 function stripFences(s: string): string {
   return s

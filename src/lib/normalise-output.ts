@@ -17,6 +17,11 @@ const EVIDENCED = [
   "early_termination_fee",
   "cancel_method",
   "auto_renew",
+  "billed_upfront_total",
+  "upfront_months",
+  "usage_based",
+  "trial_requires_card",
+  "refund_window",
 ] as const;
 
 type Obj = Record<string, unknown>;
@@ -52,8 +57,17 @@ export function normaliseModelOutput(data: unknown): unknown {
     ...i,
     name: text(i.name) || "Unnamed fee",
     amount: i.amount ?? null,
+    percent: typeof i.percent === "number" ? i.percent : null,
     quote: text(i.quote),
   }));
+  // Plans: keep only rows with a name and a numeric price; at most 4.
+  const plans = items(out.plans);
+  out.plans = Array.isArray(plans)
+    ? plans
+        .filter((i: Obj) => text(i.name) && typeof i.price === "number" && Number.isFinite(i.price))
+        .slice(0, 4)
+        .map((i: Obj) => ({ ...i, name: text(i.name), quote: text(i.quote) }))
+    : plans;
   const catches = items(out.other_catches);
   out.other_catches = Array.isArray(catches)
     ? catches.filter((i: Obj) => text(i.name) && text(i.quote))
