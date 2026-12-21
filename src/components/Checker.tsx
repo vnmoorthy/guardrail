@@ -241,7 +241,7 @@ export function Checker({ examples }: { examples: ExampleChip[] }) {
           <input
             id="check-intent"
             className="field"
-            placeholder="e.g. the cheapest Photoshop plan"
+            placeholder="e.g. the cheapest monthly plan"
             value={intent}
             maxLength={500}
             onChange={(e) => setIntent(e.target.value)}

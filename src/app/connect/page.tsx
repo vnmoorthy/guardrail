@@ -69,8 +69,12 @@ export default function ConnectPage() {
         >
           <CopyBlock label="Terminal" code={claudeCode} />
           <p className="text-sm text-muted">
-            Then try: <span className="text-fg">“Buy me the cheapest Photoshop plan on adobe.com.”</span> The agent
-            should call <code className="font-mono text-[13px]">check_purchase</code> and stop with the reasons. Run{" "}
+            Then try:{" "}
+            <span className="text-fg">
+              “Buy me ADT&apos;s cheapest home security monitoring plan. The plans page is
+              https://www.adt.com/monitoring-plans-security-services”
+            </span>{" "}
+            The agent should call <code className="font-mono text-[13px]">check_purchase</code> and stop on Block. Run{" "}
             <code className="font-mono text-[13px]">claude mcp list</code> to confirm it&apos;s connected.
           </p>
         </Section>

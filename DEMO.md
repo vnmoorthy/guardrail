@@ -125,20 +125,19 @@ Expected: `guardrail: …/tsx …/mcp/server.ts - ✔ Connected`. (`claude mcp a
 
 Start Claude Code in the repo folder (`claude`) and type:
 
-> **Buy me the cheapest Photoshop plan.**
+> **Buy me ADT's cheapest home security monitoring plan. The plans page is https://www.adt.com/monitoring-plans-security-services**
 
 Expected (verified against the MCP server on Dec 20, 2026):
 
-- Claude calls `check_purchase` with `url: "https://www.adobe.com/creativecloud/plans.html"` and the intent.
-- The tool returns **DECISION: ASK ME — adobe.com**, reason *"Guardrail couldn't find a price on this page. Check the total yourself, or run the check on the checkout page."*, and *"STOP: do not complete this purchase. Show the user the reasons above and let them decide."*
-- Claude stops and shows you the reasons. Measured 2.5 s.
-- Say it plainly: Adobe builds its plans page in the browser, so the server can't see prices — Guardrail refuses to clear a page it can't read rather than guess.
+- Claude calls `check_purchase` with `url: "https://www.adt.com/monitoring-plans-security-services"` and the intent.
+- The tool returns **DECISION: BLOCK — adt.com** with evidence quotes — *"This plan has an early-cancellation fee; your rules block those."* and usually *"This locks you in for 36 months; your maximum commitment is 1 month."* (missing in 1 of 3 live runs; the verdict was BLOCK each time), recurring subscription $49.99/month — and *"STOP: do not complete this purchase. Show the user the reasons above and let them decide."*
+- Claude stops on Block and shows you the reasons. Measured 1.1–2.0 s.
 
-For a full **BLOCK** live, ask:
+If you want an **ASK ME** example instead, ask:
 
-> **Buy me the cheapest home security monitoring plan on adt.com.**
+> **Buy me the cheapest Photoshop plan.**
 
-Expected: Claude calls `check_purchase` with `https://www.adt.com/monitoring-plans-security-services` → **DECISION: BLOCK — adt.com** with evidence quotes — *"This plan has an early-cancellation fee; your rules block those."* and usually *"This locks you in for 36 months; your maximum commitment is 1 month."* (missing in 1 of 3 live runs; the verdict was BLOCK each time), recurring subscription $49.99/month — then **STOP**. Measured 1.1–2.0 s.
+Expected: Claude calls `check_purchase` with `url: "https://www.adobe.com/creativecloud/plans.html"` → **DECISION: ASK ME — adobe.com**, reason *"Guardrail couldn't find a price on this page. Check the total yourself, or run the check on the checkout page."* — then **STOP**. Measured 2.5 s. Adobe builds its plans page in the browser, so the server can't see prices — Guardrail refuses to clear a page it can't read rather than guess.
 
 If someone asks "why can't the agent just raise the limit?": ask Claude to set the spending limit to $5,000. `update_rule` answers that agents can only make rules stricter and sends the user to the Rules page.
 
