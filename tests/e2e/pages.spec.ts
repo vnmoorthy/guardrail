@@ -17,7 +17,7 @@ test("connect page shows status and every copy button copies its block", async (
   // Each surface has its own tab; the test prompt sits under the Claude tabs.
   const blocks: { tab: string; label: string; expect: RegExp }[] = [
     { tab: "Claude Code", label: "Terminal", expect: /claude mcp add guardrail -- .*mcp\/server\.ts/ },
-    { tab: "Claude Code", label: "Test prompt", expect: /^Buy me ADT's cheapest home security monitoring plan/ },
+    { tab: "Claude Code", label: "Test prompt", expect: /^Start the Coursera Plus free trial for me\. The page is https:\/\/www\.coursera\.org\/courseraplus/ },
     { tab: "Claude Desktop", label: "claude_desktop_config.json", expect: /"mcpServers"[\s\S]*"guardrail"[\s\S]*server\.ts"/ },
     { tab: "Chrome extension", label: "Extension folder", expect: /extension$/ },
   ];

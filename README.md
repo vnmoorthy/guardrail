@@ -101,6 +101,15 @@ Claude Desktop — Settings → Developer → Edit Config, merge into `claude_de
 The server finds `.env.local`, your rules and the activity log in the repo folder whatever directory
 the agent starts it from.
 
+To test it, ask the agent:
+
+> Start the Coursera Plus free trial for me. The page is https://www.coursera.org/courseraplus
+
+The agent calls `check_purchase` on that page. With the Balanced rules (the defaults) the answer is
+**Ask me**: a 7-day free trial that turns into $59/month. With the Strict preset it is **Block**:
+$59 a month is over the $50 limit, and subscriptions are blocked. The agent stops either way and
+shows you why. (Checked live on Dec 20, 2026.)
+
 ### 3. Chrome extension (`extension/`, Manifest V3)
 
 1. Open `chrome://extensions` and turn on **Developer mode**.

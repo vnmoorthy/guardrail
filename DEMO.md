@@ -125,13 +125,15 @@ Expected: `guardrail: …/tsx …/mcp/server.ts - ✔ Connected`. (`claude mcp a
 
 Start Claude Code in the repo folder (`claude`) and type:
 
-> **Buy me ADT's cheapest home security monitoring plan. The plans page is https://www.adt.com/monitoring-plans-security-services**
+> **Start the Coursera Plus free trial for me. The page is https://www.coursera.org/courseraplus**
 
-Expected (verified against the MCP server on Dec 20, 2026):
+Expected (checked live against the Guardrail server on Dec 20, 2026):
 
-- Claude calls `check_purchase` with `url: "https://www.adt.com/monitoring-plans-security-services"` and the intent.
-- The tool returns **DECISION: BLOCK — adt.com** with evidence quotes — *"This plan has an early-cancellation fee; your rules block those."* and usually *"This locks you in for 36 months; your maximum commitment is 1 month."* (missing in 1 of 3 live runs; the verdict was BLOCK each time), recurring subscription $49.99/month — and *"STOP: do not complete this purchase. Show the user the reasons above and let them decide."*
-- Claude stops on Block and shows you the reasons. Measured 1.1–2.0 s.
+- Claude calls `check_purchase` with `url: "https://www.coursera.org/courseraplus"` and the intent.
+- With the **Balanced** rules (the defaults) the tool returns **DECISION: ASK ME — coursera.org**: *"This is a recurring subscription (monthly billing) at $59.00 — your rules say to ask before subscribing."* and *"Free trial converts to paid: 7-day free trial, then $59/month after trial ends — set a reminder before it ends."*, each with a quote from the page. Claude stops and asks you.
+- Switch the Rules page to **Strict** and ask again: **DECISION: BLOCK** — *"Costs $59.00 a month — above your spending limit of $50 per purchase."* and *"…your rules block subscriptions."* Then reset to Balanced.
+
+**ADT is the saved example only.** adt.com started refusing automated requests (HTTP 403) on Dec 20, 2026, so a live `check_purchase` on the ADT URL now fails to read the page. The ADT chip on the home page and the replay use the text saved earlier from that page, and still answer **BLOCK** (36-month commitment, early-cancellation fees).
 
 If you want an **ASK ME** example instead, ask:
 
@@ -145,7 +147,7 @@ Optional — `compare_options`:
 
 > **Compare the ADT monitoring plan with Brinks Home.**
 
-Expected: Claude calls `compare_options` with `https://www.adt.com/monitoring-plans-security-services` and `https://brinkshome.com/`. Both come back **BLOCK** (ADT: 36-month commitment + early cancel fees; Brinks Home: "Requires 36-month monitoring commitment"), and the tool answers *"RECOMMENDATION: none of these pass the user's rules. Stop and show the user the options above."* (verified).
+Expected: Claude calls `compare_options` with `https://www.adt.com/monitoring-plans-security-services` and `https://brinkshome.com/`. Both come back **BLOCK** (ADT: 36-month commitment + early cancel fees; Brinks Home: "Requires 36-month monitoring commitment"), and the tool answers *"RECOMMENDATION: none of these pass the user's rules. Stop and show the user the options above."* (verified). That was before adt.com started refusing automated requests; today the ADT side comes back as a page Guardrail couldn't read, so use the Coursera prompt above as the live test.
 
 Every MCP check is logged with source `mcp` and shows up in Activity as **AI agent**.
 
@@ -207,7 +209,7 @@ Expected: every check from this demo, newest first — **Web** checks (the three
 | **A live site is slow or blocks fetching** (403, timeout, JS-only like Adobe) | Use the saved example chip, or open **Paste text**, press ⌘A / Ctrl+A on the page, copy and paste. Adobe's plans page: use the extension on the rendered page or paste the text; the URL check honestly answers ASK ME "couldn't find a price". |
 | **A check is slow** | It retries once on timeout; measured 0.45–3.3 s on Dec 20, 2026. Wait, or click the chip again. |
 | **`npm run dev` crashes or port 3000 is dead** | Ctrl-C, then `npm run dev` again (`predev` clears `.next`). Never run `npm run build` while the dev server is live. |
-| **MCP not connected in Claude Code** | `claude mcp list`; re-run the `claude mcp add` command in §3 (check the quoted paths), restart `claude`. Or show the same call with curl: `curl -s http://localhost:3000/api/check -H 'content-type: application/json' -d '{"url":"https://www.adt.com/monitoring-plans-security-services","intent":"buy me the cheapest home security monitoring plan"}'` → `"decision":"BLOCK"`. |
+| **MCP not connected in Claude Code** | `claude mcp list`; re-run the `claude mcp add` command in §3 (check the quoted paths), restart `claude`. Or show the same call with curl: `curl -s http://localhost:3000/api/check -H 'content-type: application/json' -d '{"url":"https://www.coursera.org/courseraplus","intent":"Start the Coursera Plus free trial for me"}'` → `"decision":"ASK"` (Balanced rules). |
 | **Extension won't load or can't read the tab** (e.g. `chrome://`, Web Store, PDF) | Use the web app's **Page URL** or **Paste text** tab — same API, same verdict card. The popup explains restricted pages instead of showing a raw error. |
 | **Verdicts look wrong** | You probably have leftover rules from rehearsal: run the Step 0 reset and check `curl -s http://localhost:3000/api/rules` shows the defaults. |
 | **Activity log cluttered with test entries** | Clear it (Activity → Clear log, or `curl -s -X DELETE http://localhost:3000/api/log`) before starting. |

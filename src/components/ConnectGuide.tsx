@@ -20,7 +20,7 @@ const TABS: { id: TabId; label: string }[] = [
 ];
 
 export const TEST_PROMPT =
-  "Buy me ADT's cheapest home security monitoring plan. The plans page is https://www.adt.com/monitoring-plans-security-services";
+  "Start the Coursera Plus free trial for me. The page is https://www.coursera.org/courseraplus";
 
 const code = (s: string) => <code className="rounded bg-surface-2 px-1 py-0.5 font-mono text-[13px]">{s}</code>;
 
@@ -208,7 +208,12 @@ export function ConnectGuide({
               "…"
             )}
           </p>
-          {health ? <p className="mt-0.5 break-all text-sm text-subtle">Model: {health.model}</p> : null}
+          {health ? (
+            <details className="mt-1 text-sm text-subtle">
+              <summary className="cursor-pointer select-none font-medium text-muted hover:text-fg">Which model?</summary>
+              <p className="mt-1 break-all font-mono text-[12px]">{health.model}</p>
+            </details>
+          ) : null}
         </Step>
 
         <Step n={3} state={connectState} title="Connect Claude or Chrome">
@@ -280,6 +285,10 @@ export function ConnectGuide({
                 talks to it at {code("http://localhost:3000")}.
               </li>
             </ol>
+            <p className="text-sm text-muted">
+              The extension sends a page to Guardrail only when you click: the toolbar icon, or the small “check before
+              you pay” button it shows on checkout and pricing pages.
+            </p>
           </div>
         </Step>
 
@@ -287,8 +296,8 @@ export function ConnectGuide({
           {tab === "extension" ? (
             <p>
               Open{" "}
-              <a className="font-medium text-brand underline-offset-2 hover:underline" href="https://www.adt.com/monitoring-plans-security-services" target="_blank" rel="noreferrer">
-                ADT&apos;s monitoring plans page
+              <a className="font-medium text-brand underline-offset-2 hover:underline" href="https://www.coursera.org/courseraplus" target="_blank" rel="noreferrer">
+                the Coursera Plus page
               </a>{" "}
               in Chrome and choose <span className="font-medium text-fg">Check this page</span> in the extension.
             </p>
@@ -298,6 +307,10 @@ export function ConnectGuide({
               <div className="mt-3">
                 <CopyBlock label="Test prompt" code={TEST_PROMPT} wrap />
               </div>
+              <p className="mt-2 text-sm text-muted">
+                Expect <span className="font-medium text-ask">Ask me</span> with the Balanced rules (a free trial that
+                turns into a charge) and <span className="font-medium text-block">Block</span> with Strict.
+              </p>
             </>
           )}
         </Step>
@@ -319,7 +332,7 @@ export function ConnectGuide({
             ) : (
               <>
                 <li>
-                  1. Claude calls <span className="font-mono text-ink-fg">check_purchase</span> on the ADT page.
+                  1. Claude calls <span className="font-mono text-ink-fg">check_purchase</span> on the Coursera page.
                 </li>
                 <li>2. Guardrail answers with a verdict; on Ask me or Block, Claude stops and tells you why.</li>
                 <li>3. The check appears in Activity, marked AI agent.</li>
@@ -334,7 +347,10 @@ export function ConnectGuide({
               </div>
               <hr className="receipt-rule my-2" />
               <p className="text-[12px] leading-snug">{adtReason?.message}</p>
-              <p className="muted mt-2 text-[10.5px]">The saved ADT page under your rules, from a recorded check.</p>
+              <p className="muted mt-2 text-[10.5px]">
+                Saved example: the ADT page under your rules, from a recorded check. adt.com now refuses automated
+                requests, so it isn&apos;t the live test.
+              </p>
             </div>
           ) : null}
         </div>
