@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="no-referrer">
+<meta name="color-scheme" content="light dark">
+<title>Guardrail live demo: your money rules, enforced on every AI agent</title>
+<meta name="description" content="Try Guardrail in ten seconds: pick a page an AI agent wants to pay on, set your rules, and see Guardrail's answer.">
+<link rel="stylesheet" href="playground.css">
+<script src="playground.js" defer></script>
+</head>
+<body>
+<header class="top">
+  <div class="wrap">
+    <p class="brand"><span class="logo" aria-hidden="true">G</span> Guardrail</p>
+    <h1>Your money rules, enforced on every AI agent.</h1>
+    <p class="lede">Before an AI agent pays for you, Guardrail reads the page, quotes the fine print and checks it against your rules: allow, ask you, or block.</p>
+    <a class="cta" href="https://github.com/vnmoorthy/guardrail">Get it on GitHub</a>
+  </div>
+</header>
+
+<main class="wrap grid">
+  <div class="controls">
+    <section class="card" aria-labelledby="h-pages">
+      <h2 id="h-pages">1. Pick a page an AI agent wants to pay on</h2>
+      <fieldset class="choices" id="pages">
+        <legend class="sr-only">Page</legend>
+      </fieldset>
+      <p class="intent">The agent was asked: <span id="intent"></span></p>
+    </section>
+
+    <section class="card" aria-labelledby="h-rules">
+      <h2 id="h-rules">2. Set your rules</h2>
+      <div class="presets" role="group" aria-label="Rule presets">
+        <button type="button" data-preset="strict" aria-pressed="false"><strong>Strict</strong><span>$50 limit, no subscriptions, no lock-ins.</span></button>
+        <button type="button" data-preset="balanced" aria-pressed="true"><strong>Balanced</strong><span>Ask before subscriptions and trials.</span></button>
+        <button type="button" data-preset="relaxed" aria-pressed="false"><strong>Relaxed</strong><span>$250 limit, subscriptions OK, up to a year.</span></button>
+      </div>
+
+      <div class="field">
+        <div class="field-head">
+          <label for="budget">Spending limit, per month</label>
+          <output id="budget-out" for="budget" class="num">$100</output>
+        </div>
+        <input id="budget" type="range" min="5" max="500" step="5" value="100">
+        <div class="range-ends num" aria-hidden="true"><span>$5</span><span>$500</span></div>
+      </div>
+
+      <fieldset class="field">
+        <legend>Subscriptions</legend>
+        <div class="seg">
+          <label><input type="radio" name="subs" value="allow"><span>Allow</span></label>
+          <label><input type="radio" name="subs" value="ask"><span>Ask me</span></label>
+          <label><input type="radio" name="subs" value="block"><span>Block</span></label>
+        </div>
+      </fieldset>
+
+      <fieldset class="field">
+        <legend>Longest commitment</legend>
+        <div class="seg">
+          <label><input type="radio" name="commit" value="1"><span>1 month</span></label>
+          <label><input type="radio" name="commit" value="12"><span>12 months</span></label>
+          <label><input type="radio" name="commit" value="36"><span>36 months</span></label>
+        </div>
+      </fieldset>
+
+      <label class="check"><input id="etf" type="checkbox"> <span>Block early-cancellation fees</span></label>
+    </section>
+  </div>
+
+  <section class="answer" aria-labelledby="h-answer">
+    <h2 id="h-answer">3. Guardrail's answer</h2>
+    <div id="receipt" class="receipt">
+      <noscript><p>Turn on JavaScript to run the demo.</p></noscript>
+    </div>
+    <p id="sr-verdict" class="sr-only" aria-live="polite"></p>
+    <p class="note">These three pages were checked for real on Dec 20, 2026. This demo re-runs your rules in the browser, with no AI call. To check any page, <a href="https://github.com/vnmoorthy/guardrail/blob/main/INSTALL.md">install Guardrail</a>.</p>
+  </section>
+</main>
+
+<footer class="wrap foot">
+  <p>Guardrail is open source under the MIT license. This page sends nothing anywhere.</p>
+</footer>
+</body>
+</html>
