@@ -15,7 +15,7 @@ const LINKS = [
 export function SiteNav() {
   const pathname = usePathname();
   return (
-    <header className="sticky top-0 z-30 border-b border-line/80 bg-bg/80 backdrop-blur-md">
+    <header className="sticky top-0 z-30 border-b border-line/80 bg-bg/75 backdrop-blur-md">
       <a
         href="#main"
         className="sr-only focus:not-sr-only focus:absolute focus:left-3 focus:top-3 focus:z-50 focus:rounded-md focus:bg-surface focus:px-3 focus:py-2 focus:text-sm"
@@ -36,7 +36,7 @@ export function SiteNav() {
                   href={l.href}
                   aria-current={active ? "page" : undefined}
                   className={`whitespace-nowrap rounded-lg px-2.5 py-1.5 text-sm transition-colors max-[400px]:px-1.5 max-[400px]:text-[13px] sm:px-3 ${
-                    active ? "bg-surface-2 font-medium text-fg" : "text-muted hover:text-fg"
+                    active ? "bg-surface font-semibold text-fg ring-1 ring-line shadow-[var(--card-hi)]" : "text-muted hover:text-fg"
                   }`}
                 >
                   {l.label}

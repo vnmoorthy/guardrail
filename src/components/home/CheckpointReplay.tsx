@@ -78,20 +78,27 @@ export function CheckpointReplay() {
       />
       <figcaption id="replay-caption" className="relative flex flex-wrap items-center justify-between gap-2">
         <span className="eyebrow inline-flex items-center gap-2 text-ink-muted">
-          <span className="h-1.5 w-1.5 rounded-full bg-brand" aria-hidden="true" />
+          <span className="h-1.5 w-1.5 rounded-full bg-accent ring-4 ring-accent/25" aria-hidden="true" />
           Replay of a real check
         </span>
         <span className="text-xs text-ink-muted">
-          {R.site} · {ADT_CHECKED_ON} · {seconds(R.latency_ms)}
+          {/* Cost: ADT row of docs/SAVINGS.md (01-annual-contract-adt-monitoring, $0.0005). */}
+          {R.site} · {ADT_CHECKED_ON} · {seconds(R.latency_ms)} · $0.0005 on Fireworks
         </span>
       </figcaption>
 
       {/* 1. The agent's request */}
       <div className={`relative mt-4 ${fade(0)}`}>
-        <p className="eyebrow text-[10px] text-ink-muted">Agent → check_purchase</p>
+        <p className="eyebrow text-[10px] text-accent">Agent → check_purchase</p>
         <p className="mt-1.5 inline-block rounded-2xl rounded-tl-sm bg-white/8 px-3.5 py-2 text-sm text-ink-fg ring-1 ring-white/10">
           “{R.intent}”
         </p>
+      </div>
+
+      <div aria-hidden="true" className={`barrier relative mt-4 ${on(1) ? "is-down" : ""}`}>
+        <span className="barrier-post" />
+        <span className="barrier-arm" />
+        <span className="barrier-post" />
       </div>
 
       {/* 2. The receipt: what the page says, fine print lifted out */}

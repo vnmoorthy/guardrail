@@ -402,7 +402,7 @@ export function VerdictCard({
 
   return (
     <article className="card scroll-mt-24 overflow-hidden shadow-lift" aria-labelledby="verdict-title">
-      <header className={`relative border-b px-5 pb-6 pt-6 sm:px-7 ${tone.box}`}>
+      <header className={`relative border-b px-5 pb-7 pt-7 sm:px-7 ${tone.box}`}>
         <div className="flex flex-wrap items-start justify-between gap-x-6 gap-y-3">
           <div className="min-w-0 flex-1">
             <p className="eyebrow text-muted">
@@ -414,7 +414,7 @@ export function VerdictCard({
             <Stamp verdict={result.decision} size="lg" animate />
           </h2>
         </div>
-        <p className="mt-4 max-w-2xl text-xl font-semibold leading-snug tracking-tight text-balance sm:text-2xl">
+        <p className="mt-4 max-w-2xl text-xl font-semibold leading-snug tracking-tight text-balance sm:text-[1.75rem]">
           {summary}
         </p>
         <p className="num mt-3 text-xs text-muted" title={`Model time ${seconds(result.llm_latency_ms)}`}>
@@ -551,7 +551,7 @@ function CostReceipt({ cost }: { cost: CheckResult["cost"] }) {
       : `This check cost ${nb(`about ${formatUsd(cost.usd)}`)} on Fireworks. The same tokens on ${nb(cmp.label)}: ${nb(`about ${formatUsd(cmp.usd)}`)}.`;
   return (
     <p
-      className="font-mono text-xs leading-snug text-muted break-words"
+      className="font-mono text-xs leading-snug break-words rounded-lg bg-paper px-3 py-2 text-paper-muted ring-1 ring-paper-line"
       title={`${cost.input_tokens.toLocaleString("en-US")} input tokens (${cost.cached_tokens.toLocaleString("en-US")} cached), ${cost.output_tokens.toLocaleString("en-US")} output tokens. List prices read ${PRICES_READ_ON}; not an invoice.`}
       data-testid="cost-receipt"
     >

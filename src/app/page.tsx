@@ -69,19 +69,18 @@ export default async function Home() {
         intro={
           <div className="mb-6">
             <p className="mb-4 inline-flex items-center gap-2 rounded-full border border-line bg-surface px-3 py-1 text-xs font-medium text-muted">
-              <span className="h-1.5 w-1.5 rounded-full bg-brand" aria-hidden="true" />
+              <span className="h-2 w-2 rounded-full bg-accent ring-4 ring-accent/25" aria-hidden="true" />
               A checkpoint before you — or your agent — pay
             </p>
-            <h1 className="text-[2.6rem] font-extrabold leading-[0.98] tracking-[-0.035em] text-balance sm:text-6xl xl:text-[4.25rem]">
-              Your money rules, enforced on every AI agent.
+            <h1 className="text-[2.6rem] font-extrabold leading-[0.98] tracking-[-0.042em] text-balance sm:text-[3.5rem] xl:text-[3.9rem]">
+              Your money rules, enforced on <span className="mark">every AI agent.</span>
             </h1>
-            <p className="mt-4 max-w-xl text-lg leading-relaxed text-muted text-pretty">
-              Connected agents check with Guardrail before they pay. It lifts the fine print off the
-              checkout page — trials that turn into charges, lock-ins billed monthly, fees added at the
-              last step — and stamps it{" "}
+            <p className="mt-4 max-w-xl text-[1.0625rem] leading-relaxed text-muted text-pretty">
+              It reads the checkout page before your agent pays and finds the trials, lock-ins and added
+              fees. Then it answers{" "}
               <span className="font-semibold text-allow">Allow</span>,{" "}
               <span className="font-semibold text-ask">Ask me</span> or{" "}
-              <span className="font-semibold text-block">Block</span>, with the quotes to prove it.
+              <span className="font-semibold text-block">Block</span>, with quotes from the page as proof.
             </p>
           </div>
         }
@@ -97,7 +96,7 @@ export default async function Home() {
         <ol className="mt-10 grid gap-6 md:grid-cols-3">
           <li className="flex flex-col">
             <p className="text-sm font-semibold">
-              <span className="num mr-2 font-mono text-subtle">01</span>Reads the real terms
+              <span className="num mr-2 inline-grid h-7 w-7 place-items-center rounded-lg bg-accent font-mono text-xs font-extrabold text-accent-fg">01</span>Reads the real terms
             </p>
             <p className="mt-2 text-sm leading-relaxed text-muted">
               A fast Fireworks-hosted model pulls out the price, trial, commitment, cancellation
@@ -115,7 +114,7 @@ export default async function Home() {
           </li>
           <li className="flex flex-col">
             <p className="text-sm font-semibold">
-              <span className="num mr-2 font-mono text-subtle">02</span>Checks them against your rules
+              <span className="num mr-2 inline-grid h-7 w-7 place-items-center rounded-lg bg-accent font-mono text-xs font-extrabold text-accent-fg">02</span>Checks them against your rules
             </p>
             <p className="mt-2 text-sm leading-relaxed text-muted">
               Plain code, not the AI, compares those terms with the rules you set. Same terms, same
@@ -137,7 +136,7 @@ export default async function Home() {
           </li>
           <li className="flex flex-col">
             <p className="text-sm font-semibold">
-              <span className="num mr-2 font-mono text-subtle">03</span>Answers before money moves
+              <span className="num mr-2 inline-grid h-7 w-7 place-items-center rounded-lg bg-accent font-mono text-xs font-extrabold text-accent-fg">03</span>Answers before money moves
             </p>
             <p className="mt-2 text-sm leading-relaxed text-muted">
               Allow, Ask me or Block, with the reasons and quotes behind them. Quotes that can&apos;t
@@ -156,7 +155,7 @@ export default async function Home() {
       <section aria-labelledby="agent-title" className="surface-ink -mx-4 rounded-none px-4 py-20 sm:mx-0 sm:rounded-3xl sm:px-10 dark:ring-1 dark:ring-white/12">
         <div className="grid gap-10 lg:grid-cols-[1fr_1.25fr] lg:items-center">
           <div>
-            <p className="eyebrow text-brand">For AI agents</p>
+            <p className="eyebrow text-accent">For AI agents</p>
             <h2 id="agent-title" className="mt-2 text-3xl font-bold tracking-tight text-balance sm:text-4xl">
               Your agent asks first. Guardrail answers.
             </h2>
@@ -177,7 +176,7 @@ export default async function Home() {
               Buy me ADT&apos;s cheapest home security monitoring plan.
             </div>
             <div className="rounded-xl bg-black/30 px-4 py-3 font-mono text-[12px] text-ink-muted ring-1 ring-white/10">
-              <span className="text-brand">●</span> guardrail · check_purchase(url: &quot;{R.url}&quot;, intent: &quot;
+              <span className="text-accent">●</span> guardrail · check_purchase(url: &quot;{R.url}&quot;, intent: &quot;
               {R.intent}&quot;)
             </div>
             <pre className="max-h-80 overflow-auto whitespace-pre-wrap break-words rounded-xl bg-paper px-4 py-3 font-mono text-[12px] leading-relaxed text-paper-fg">

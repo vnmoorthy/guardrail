@@ -309,7 +309,9 @@ export function Checker({
                     Checking… <span className="tabular-nums">{(elapsed / 1000).toFixed(1)} s</span>
                   </>
                 ) : (
-                  "Check before I pay"
+                  <>
+                    Check before I pay <span aria-hidden="true">→</span>
+                  </>
                 )}
               </button>
               <span className="text-xs text-subtle">Answers Allow, Ask me or Block — usually in a second or two.</span>
@@ -347,7 +349,7 @@ export function Checker({
                     disabled={loading}
                     aria-pressed={active}
                     aria-label={`${ex.title} — see the check`}
-                    className={`card card-lift group flex h-full w-full flex-col p-4 text-left disabled:cursor-wait disabled:opacity-70 ${
+                    className={`card card-lift group hover:border-accent/60 flex h-full w-full flex-col p-4 text-left disabled:cursor-wait disabled:opacity-70 ${
                       active ? "border-fg ring-2 ring-fg" : ""
                     }`}
                   >

@@ -5,59 +5,66 @@
 @custom-variant dark (&:where(.dark, .dark *));
 
 :root {
-  --bg: #f6f3ec;
-  --surface: #fffdf8;
-  --surface-2: #efebe1;
-  --line: #e2dccf;
-  --line-strong: #cfc7b6;
-  --fg: #10201b;
-  --muted: #57615c;
-  --subtle: #7d857f;
-  --brand: #0a7a5a;
-  --brand-strong: #065f46;
-  --brand-soft: #def2e8;
-  --ring: #0a7a5a;
+  --bg: #f4f1e8;
+  --surface: #fffefa;
+  --surface-2: #eeeadf;
+  --line: #e2dccd;
+  --line-strong: #c9c1ae;
+  --fg: #0b1f18;
+  --muted: #4d5952;
+  --subtle: #636d67;
+  --brand: #08734f;
+  --brand-strong: #055a3d;
+  --brand-soft: #dcf0e5;
+  --ring: #08734f;
 
-  --allow: #0a7a5a;
-  --allow-soft: #def2e8;
-  --allow-line: #a6d9c3;
-  --ask: #9a5600;
+  --allow: #08734f;
+  --allow-soft: #dcf0e5;
+  --allow-line: #a3d6bf;
+  --ask: #8f4f00;
   --ask-soft: #fcefd6;
-  --ask-line: #edcb8c;
+  --ask-line: #ebc684;
   --block: #b42318;
-  --block-soft: #fce6e3;
-  --block-line: #f1b0a8;
+  --block-soft: #fde5e1;
+  --block-line: #f0aca3;
 
-  /* Redesign additions */
-  --ink: #0c1f19;
-  --ink-2: #133129;
-  --ink-fg: #eef5f0;
-  --ink-muted: #a3b8ae;
-  --paper: #fffdf7;
-  --paper-line: #e8e1d1;
-  --paper-fg: #1d2420;
-  --paper-muted: #6b716b;
-  --highlight: #ffe58a;
-  --highlight-block: #ffc9c1;
+  --ink: #0a1c16;
+  --ink-2: #11291f;
+  --ink-fg: #f1f6f2;
+  --ink-muted: #a9bfb5;
+  --paper: #fffdf5;
+  --paper-line: #e6dfcc;
+  --paper-fg: #1b221e;
+  --paper-muted: #5f665f;
+  --highlight: #ffe27a;
+  --highlight-block: #ffc6bd;
 
-  --shadow: 0 1px 2px rgb(16 32 27 / 0.05), 0 10px 28px -14px rgb(16 32 27 / 0.18);
-  --shadow-lg: 0 2px 4px rgb(16 32 27 / 0.06), 0 30px 60px -24px rgb(16 32 27 / 0.35);
+  --accent: #c6f24e;          /* NEW: the one strong accent (signal lime) */
+  --accent-strong: #b3e238;   /* NEW: accent hover */
+  --accent-fg: #0b1f18;       /* NEW: text on accent */
+  --accent-soft: #eef9cf;     /* NEW: tint for chips and glows */
+  --dot: rgb(11 31 24 / 0.09);/* NEW: hero dot grid */
+  --card-hi: inset 0 1px 0 rgb(255 255 255 / 0.7); /* NEW: top highlight */
+  --glow: 0 0 0 1px rgb(11 31 24 / 0.14), 0 10px 28px -10px rgb(120 170 20 / 0.6); /* NEW */
+
+  --shadow: 0 0 0 1px rgb(11 31 24 / 0.03), 0 1px 2px rgb(11 31 24 / 0.06), 0 12px 28px -16px rgb(11 31 24 / 0.24);
+  --shadow-lg: 0 1px 2px rgb(11 31 24 / 0.08), 0 16px 32px -16px rgb(11 31 24 / 0.3), 0 48px 96px -40px rgb(11 31 24 / 0.5);
   color-scheme: light;
 }
 
 .dark {
-  --bg: #08130f;
-  --surface: #0f1d18;
-  --surface-2: #15261f;
-  --line: #1f342b;
-  --line-strong: #2c463b;
+  --bg: #07110d;
+  --surface: #0e1a15;
+  --surface-2: #14241d;
+  --line: #1e3329;
+  --line-strong: #2c473b;
   --fg: #eef5f0;
-  --muted: #a3b8ae;
-  --subtle: #7b9187;
-  --brand: #3fd3a0;
-  --brand-strong: #74e4bd;
+  --muted: #a6bab0;
+  --subtle: #869a90;
+  --brand: #45d6a3;
+  --brand-strong: #7fe6c2;
   --brand-soft: #0e2a21;
-  --ring: #3fd3a0;
+  --ring: #c6f24e;
 
   --allow: #45d6a8;
   --allow-soft: #0d2a20;
@@ -69,19 +76,27 @@
   --block-soft: #2c1210;
   --block-line: #6a2a24;
 
-  --ink: #050d0a;
-  --ink-2: #0c1b16;
+  --ink: #040b08;
+  --ink-2: #0b1813;
   --ink-fg: #eef5f0;
-  --ink-muted: #94aba1;
+  --ink-muted: #98aea4;
   --paper: #f7f2e6;
   --paper-line: #e0d7c3;
   --paper-fg: #1d2420;
-  --paper-muted: #646a64;
+  --paper-muted: #5f655f;
   --highlight: #ffe07a;
   --highlight-block: #ffc2b8;
 
-  --shadow: 0 1px 2px rgb(0 0 0 / 0.4), 0 12px 32px -16px rgb(0 0 0 / 0.7);
-  --shadow-lg: 0 2px 4px rgb(0 0 0 / 0.4), 0 30px 60px -24px rgb(0 0 0 / 0.85);
+  --accent: #c6f24e;
+  --accent-strong: #d7f97f;
+  --accent-fg: #07110d;
+  --accent-soft: #1d2b0c;
+  --dot: rgb(238 245 240 / 0.07);
+  --card-hi: inset 0 1px 0 rgb(255 255 255 / 0.045);
+  --glow: 0 0 0 1px rgb(198 242 78 / 0.4), 0 10px 34px -8px rgb(198 242 78 / 0.42);
+
+  --shadow: 0 0 0 1px rgb(0 0 0 / 0.2), 0 1px 2px rgb(0 0 0 / 0.4), 0 14px 32px -16px rgb(0 0 0 / 0.75);
+  --shadow-lg: 0 2px 4px rgb(0 0 0 / 0.4), 0 20px 40px -18px rgb(0 0 0 / 0.8), 0 50px 100px -40px rgb(0 0 0 / 0.9);
   color-scheme: dark;
 }
 
@@ -115,6 +130,10 @@
   --color-paper-fg: var(--paper-fg);
   --color-paper-muted: var(--paper-muted);
   --color-highlight: var(--highlight);
+  --color-accent: var(--accent);
+  --color-accent-strong: var(--accent-strong);
+  --color-accent-fg: var(--accent-fg);
+  --color-accent-soft: var(--accent-soft);
   --shadow-card: var(--shadow);
   --shadow-lift: var(--shadow-lg);
   --font-sans: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
@@ -137,6 +156,25 @@
     min-height: 100dvh;
     font-feature-settings: "cv11", "ss01";
   }
+  body {
+    position: relative;
+    isolation: isolate;
+  }
+  body::before {
+    content: "";
+    position: absolute;
+    inset: 0 0 auto 0;
+    height: 56rem;
+    z-index: -1;
+    pointer-events: none;
+    background-image:
+      radial-gradient(42rem 26rem at 80% 6%, color-mix(in oklab, var(--accent) 30%, transparent), transparent 70%),
+      radial-gradient(36rem 26rem at 8% 0%, color-mix(in oklab, var(--brand) 16%, transparent), transparent 70%),
+      radial-gradient(circle at 1px 1px, var(--dot) 1.1px, transparent 1.6px);
+    background-size: auto, auto, 22px 22px;
+    -webkit-mask-image: linear-gradient(to bottom, #000 30%, transparent);
+    mask-image: linear-gradient(to bottom, #000 30%, transparent);
+  }
   ::selection {
     background: color-mix(in oklab, var(--brand) 25%, transparent);
   }
@@ -151,8 +189,8 @@
   .card {
     background: var(--surface);
     border: 1px solid var(--line);
-    border-radius: 16px;
-    box-shadow: var(--shadow);
+    border-radius: 18px;
+    box-shadow: var(--card-hi), var(--shadow);
   }
   .btn {
     display: inline-flex;
@@ -238,14 +276,13 @@
     border-radius: 12px;
   }
   .btn-brand {
-    background: var(--brand);
-    color: #fff;
-  }
-  .dark .btn-brand {
-    color: #04130d;
+    background: var(--accent);
+    color: var(--accent-fg);
+    font-weight: 650;
+    box-shadow: var(--glow);
   }
   .btn-brand:hover:not(:disabled) {
-    background: var(--brand-strong);
+    background: var(--accent-strong);
   }
   .card-lift {
     transition: transform 200ms cubic-bezier(0.2, 0.8, 0.2, 1), box-shadow 200ms, border-color 150ms;
@@ -257,9 +294,18 @@
   }
   .surface-ink {
     background:
-      radial-gradient(120% 80% at 100% 0%, color-mix(in oklab, var(--brand) 18%, transparent), transparent 60%),
-      var(--ink);
+      radial-gradient(90% 70% at 100% 0%, color-mix(in oklab, var(--accent) 16%, transparent), transparent 60%),
+      radial-gradient(70% 60% at 0% 100%, color-mix(in oklab, var(--brand) 22%, transparent), transparent 65%),
+      linear-gradient(180deg, var(--ink-2), var(--ink));
     color: var(--ink-fg);
+  }
+  .mark {
+    background-image: linear-gradient(transparent 58%, var(--accent) 58%, var(--accent) 92%, transparent 92%);
+    -webkit-box-decoration-break: clone;
+    box-decoration-break: clone;
+  }
+  .dark .mark {
+    background-image: linear-gradient(transparent 60%, color-mix(in oklab, var(--accent) 55%, transparent) 60%, color-mix(in oklab, var(--accent) 55%, transparent) 92%, transparent 92%);
   }
   .eyebrow {
     font-family: var(--font-mono);
@@ -317,18 +363,20 @@
   }
   /* Verdict stamp: double-ruled, rotated ink stamp. */
   .stamp {
+    position: relative;
     display: inline-flex;
     align-items: center;
     gap: 0.4em;
-    padding: 0.35em 0.7em;
+    padding: 0.38em 0.75em;
     border: 3px double currentColor;
-    border-radius: 8px;
-    font-weight: 800;
-    letter-spacing: 0.08em;
+    border-radius: 10px;
+    font-weight: 850;
+    letter-spacing: 0.1em;
     text-transform: uppercase;
     line-height: 1;
     transform: rotate(-6deg);
-    background: color-mix(in oklab, currentColor 7%, transparent);
+    background: color-mix(in oklab, currentColor 9%, transparent);
+    box-shadow: inset 0 0 0 1px color-mix(in oklab, currentColor 25%, transparent);
   }
   .stamp-allow {
     color: var(--allow);
@@ -348,6 +396,21 @@
   .receipt .stamp-block {
     color: #b42318;
   }
+  .barrier { display: flex; align-items: center; gap: 0.6rem; }
+  .barrier-post { flex: none; width: 10px; height: 22px; border-radius: 3px; background: var(--ink-fg); opacity: 0.9; }
+  .barrier-arm {
+    flex: 1;
+    height: 8px;
+    border-radius: 4px;
+    background: repeating-linear-gradient(-45deg, var(--accent) 0 12px, var(--ink) 12px 24px);
+    box-shadow: 0 0 18px color-mix(in oklab, var(--accent) 45%, transparent);
+    transform-origin: left center;
+    transform: rotate(-24deg);
+    opacity: 0;
+    transition: transform 700ms cubic-bezier(0.3, 1.4, 0.5, 1), opacity 200ms;
+  }
+  .barrier.is-down .barrier-arm { transform: none; opacity: 1; }
+  @media (prefers-reduced-motion: reduce) { .barrier-arm { transform: none; opacity: 1; transition: none; } }
   .kbd {
     font-family: var(--font-mono);
     font-size: 0.6875rem;
@@ -386,21 +449,38 @@
 }
 
 @keyframes stamp-land {
-  0% {
-    opacity: 0;
-    transform: rotate(-6deg) scale(1.8);
-  }
-  60% {
-    opacity: 1;
-    transform: rotate(-6deg) scale(0.94);
-  }
-  100% {
-    opacity: 1;
-    transform: rotate(-6deg) scale(1);
-  }
+  0% { opacity: 0; transform: rotate(-14deg) scale(2.3); filter: blur(3px); }
+  55% { opacity: 1; transform: rotate(-5deg) scale(0.92); filter: blur(0); }
+  75% { transform: rotate(-6.5deg) scale(1.03); }
+  100% { opacity: 1; transform: rotate(-6deg) scale(1); }
+}
+@keyframes stamp-ring {
+  0% { opacity: 0.55; transform: scale(0.9); }
+  100% { opacity: 0; transform: scale(1.55); }
+}
+@keyframes thud {
+  0%, 100% { transform: none; }
+  30% { transform: translateY(3px) scale(0.995); }
 }
 .animate-stamp {
-  animation: stamp-land 420ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
+  animation: stamp-land 520ms cubic-bezier(0.2, 0.9, 0.25, 1.15) both;
+}
+.animate-stamp::after {
+  content: "";
+  position: absolute;
+  inset: -8px;
+  border: 2px solid currentColor;
+  border-radius: 14px;
+  opacity: 0;
+  animation: stamp-ring 600ms 260ms ease-out both;
+  pointer-events: none;
+}
+.receipt:has(.animate-stamp) {
+  animation: thud 260ms 250ms ease-out both;
+}
+@media (prefers-reduced-motion: reduce) {
+  .animate-stamp::after { display: none; }
+  .receipt:has(.animate-stamp) { animation: none; }
 }
 @keyframes scan {
   from {
