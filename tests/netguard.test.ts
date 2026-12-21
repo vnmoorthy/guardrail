@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { assertPublicUrl, isPrivateAddress } from "../src/lib/netguard";
 import { fetchPage } from "../src/lib/extract";
 
@@ -39,8 +39,8 @@ describe("isPrivateAddress", () => {
 describe("assertPublicUrl", () => {
   const ok = (u: string, dns = publicDns) => assertPublicUrl(new URL(u), dns);
   it("allows public https pages on default ports", async () => {
-    await expect(ok("https://example.com/pricing")).resolves.toBeUndefined();
-    await expect(ok("http://example.com:80/")).resolves.toBeUndefined();
+    await expect(ok("https://example.com/pricing")).resolves.toEqual(["93.184.215.14"]);
+    await expect(ok("http://example.com:80/")).resolves.toEqual(["93.184.215.14"]);
   });
   it.each([
     "http://localhost:3000/",
@@ -74,7 +74,6 @@ describe("assertPublicUrl", () => {
 });
 
 describe("fetchPage redirects", () => {
-  afterEach(() => vi.unstubAllGlobals());
   const redirect = (to: string) => new Response(null, { status: 302, headers: { location: to } });
   const page = (html: string) => new Response(html, { status: 200, headers: { "content-type": "text/html" } });
 
@@ -83,16 +82,20 @@ describe("fetchPage redirects", () => {
       .fn()
       .mockResolvedValueOnce(redirect("/pricing"))
       .mockResolvedValueOnce(page("<main>Plan $5</main>"));
-    vi.stubGlobal("fetch", fetch);
-    await expect(fetchPage("https://example.com/", { resolve: publicDns })).resolves.toContain("Plan $5");
+    await expect(fetchPage("https://example.com/", { resolve: publicDns, fetch })).resolves.toContain("Plan $5");
     expect(fetch.mock.calls[1][0].toString()).toBe("https://example.com/pricing");
-    expect(fetch.mock.calls[0][1].redirect).toBe("manual");
+    expect(fetch.mock.calls[0][2].redirect).toBe("manual");
+  });
+
+  it("connects to the addresses it checked, never resolving the name again", async () => {
+    const fetch = vi.fn().mockResolvedValueOnce(page("<main>ok</main>"));
+    await fetchPage("https://example.com/", { resolve: publicDns, fetch });
+    expect(fetch.mock.calls[0][1]).toEqual(["93.184.215.14"]);
   });
 
   it("re-checks every hop and refuses a redirect to a private address", async () => {
     const fetch = vi.fn().mockResolvedValueOnce(redirect("http://169.254.169.254/latest/meta-data/"));
-    vi.stubGlobal("fetch", fetch);
-    await expect(fetchPage("https://example.com/", { resolve: publicDns })).rejects.toMatchObject({
+    await expect(fetchPage("https://example.com/", { resolve: publicDns, fetch })).rejects.toMatchObject({
       code: "bad_input",
     });
     expect(fetch).toHaveBeenCalledTimes(1);
@@ -100,8 +103,7 @@ describe("fetchPage redirects", () => {
 
   it("stops after 5 redirects", async () => {
     const fetch = vi.fn().mockImplementation(async () => redirect("https://example.com/again"));
-    vi.stubGlobal("fetch", fetch);
-    await expect(fetchPage("https://example.com/", { resolve: publicDns })).rejects.toMatchObject({
+    await expect(fetchPage("https://example.com/", { resolve: publicDns, fetch })).rejects.toMatchObject({
       code: "fetch_failed",
     });
     expect(fetch).toHaveBeenCalledTimes(6);
@@ -109,8 +111,7 @@ describe("fetchPage redirects", () => {
 
   it("never fetches a loopback URL", async () => {
     const fetch = vi.fn();
-    vi.stubGlobal("fetch", fetch);
-    await expect(fetchPage("http://127.0.0.1:8765/secret.html")).rejects.toMatchObject({ code: "bad_input" });
+    await expect(fetchPage("http://127.0.0.1:8765/secret.html", { fetch })).rejects.toMatchObject({ code: "bad_input" });
     expect(fetch).not.toHaveBeenCalled();
   });
 });

@@ -7,7 +7,7 @@ export const dynamic = "force-dynamic";
 
 export async function POST(request: Request) {
   try {
-    assertTrustedRequest(request, { json: true });
+    assertTrustedRequest(request, { json: true, extension: true });
     const body = await readJson(request);
     if (body && typeof body === "object" && "rules" in body) {
       throw new GuardrailError(

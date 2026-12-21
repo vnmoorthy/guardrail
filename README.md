@@ -259,11 +259,30 @@ per check.
 - [Privacy policy](docs/PRIVACY.md) — exactly what data is sent, where it goes and how to delete it,
   with each claim citing the file that implements it.
 - [Chrome Web Store listing draft](docs/STORE_LISTING.md).
+- **Guardrail is advisory.** It works when an AI agent is connected to it and calls it before
+  paying. It does not intercept payments, and an agent with full control of your computer (a shell,
+  file access) could skip it, read its files or edit its rules. Treat it as a checkpoint for agents
+  that follow instructions, not as a lock.
 - Guardrail runs on your own computer: the API listens on `127.0.0.1` only and rejects requests
-  whose `Host`/`Origin` are not local (or the extension).
+  whose `Host`/`Origin` are not local. The Chrome extension may only check purchases, read health
+  and record "approve anyway"; changing, resetting or clearing anything from outside the app needs
+  JSON and an owner token.
+- Owner token: loosening rules, resetting them, clearing the log and approving a blocked purchase
+  from a non-browser client (curl, scripts) need the `x-guardrail-token` header with the random
+  token in `data/owner-token` (created on first use, readable only by you). The web app needs
+  nothing extra. Tightening rules from a script needs no token. This raises the bar for an agent
+  refused by `update_rule`; it can't stop a program running as you that reads the file.
+- Over MCP, a URL is always read by Guardrail itself. Page text an agent supplies is used only if
+  the URL can't be read or shows no price, it never gets "Allow", and the result is labelled "text
+  supplied by the agent" instead of the merchant's name.
+- Over MCP, text on the page aimed at AI tools is withheld from the agent (the user can see it in
+  the web app or extension), quotes are flattened to one line and marked as untrusted page text.
+- The app sends `X-Frame-Options: DENY`, `Content-Security-Policy: frame-ancestors 'none'`,
+  `X-Content-Type-Options: nosniff` and `Referrer-Policy: no-referrer`, so other sites can't frame it.
 - URL checks are SSRF-guarded (`src/lib/netguard.ts`): http(s) only, no credentials, ports 80/443
-  only, and private, loopback, link-local, CGNAT and other internal addresses are refused at every
-  redirect hop.
+  only, and private, loopback, link-local, CGNAT, 6to4, local NAT64 and other internal addresses
+  are refused at every redirect hop. The connection goes to the address that was checked, so DNS
+  can't change its answer between the check and the fetch.
 - Page text is sent only to the Fireworks API you configure with your own key. No accounts, no
   analytics, no trackers. The activity log stores verdicts, not page content, and URLs in it are
   stripped of query strings and fragments.
@@ -346,7 +365,10 @@ See [`DEMO.md`](DEMO.md) for a 10-minute live demo script.
   and turns the verdict into "Ask me", and the model is told to treat the page as untrusted data.
   New phrasings can still get past both; the detector produced a false positive on a legitimate
   one-time product during testing.
-- A DNS-rebinding window remains between the SSRF check and the fetch.
+- Advisory only: Guardrail works when an agent is connected and calls it. It doesn't intercept
+  payments or stop an agent that ignores it. An agent with
+  full control of the computer could bypass it, including by reading `data/owner-token` or editing
+  `data/rules.json`.
 - A model 502 under load surfaces as a failed check; there is no app-side retry for 502 beyond the
   client's one retry on the primary and one try on the fallback.
 - Single user, local only: no accounts, payments, bank linking or auto-purchasing.

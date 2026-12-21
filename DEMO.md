@@ -5,7 +5,7 @@
 Rules edited during rehearsal are saved in `data/rules.json` (gitignored) and change the verdicts below. Reset them before every run — in the app (Rules → **Reset to defaults** → **Reset**) or from a terminal:
 
 ```bash
-cd "/Users/moorthy/Downloads/Projects/Fireworks Online/guardrail"
+cd "/path/to/guardrail"
 curl -s -X POST http://localhost:3000/api/rules/reset
 curl -s http://localhost:3000/api/rules
 ```
@@ -116,8 +116,8 @@ Edits go to `data/rules.json` (gitignored), so the git tree stays clean.
 One-time setup (run in a terminal — quote the paths, they contain spaces):
 
 ```bash
-cd "/Users/moorthy/Downloads/Projects/Fireworks Online/guardrail"
-claude mcp add guardrail -- "/Users/moorthy/Downloads/Projects/Fireworks Online/guardrail/node_modules/.bin/tsx" "/Users/moorthy/Downloads/Projects/Fireworks Online/guardrail/mcp/server.ts"
+cd "/path/to/guardrail"
+claude mcp add guardrail -- "/path/to/guardrail/node_modules/.bin/tsx" "/path/to/guardrail/mcp/server.ts"
 claude mcp list
 ```
 
@@ -156,7 +156,7 @@ Every MCP check is logged with source `mcp` and shows up in Activity as **AI age
 One-time setup (do it before the demo):
 
 1. Open `chrome://extensions` and turn on **Developer mode** (top right).
-2. Click **Load unpacked** and choose `/Users/moorthy/Downloads/Projects/Fireworks Online/guardrail/extension`.
+2. Click **Load unpacked** and choose `/path/to/guardrail/extension`.
 3. The **Extension settings** page opens. Server address is `http://localhost:3000` — click **Test connection** (expect success), then **Save**.
 4. Pin Guardrail from the puzzle-piece menu.
 

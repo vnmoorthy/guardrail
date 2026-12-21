@@ -8,8 +8,15 @@ describe("assertTrustedRequest", () => {
   it("allows the app itself, the extension and non-browser clients", () => {
     const json = { "content-type": "application/json" };
     expect(() => assertTrustedRequest(req({ ...json, origin: "http://localhost:3000" }), { json: true })).not.toThrow();
-    expect(() => assertTrustedRequest(req({ ...json, origin: "chrome-extension://abcdef" }), { json: true })).not.toThrow();
+    expect(() =>
+      assertTrustedRequest(req({ ...json, origin: "chrome-extension://abcdef" }), { json: true, extension: true })
+    ).not.toThrow();
     expect(() => assertTrustedRequest(req(json), { json: true })).not.toThrow();
+  });
+  it("refuses extensions on routes that don't allow them", () => {
+    expect(() => assertTrustedRequest(req({ origin: "chrome-extension://abcdef" }))).toThrow(
+      expect.objectContaining({ status: 403 })
+    );
   });
   it("refuses other websites and sandboxed pages with 403", () => {
     expect(() => assertTrustedRequest(req({ origin: "https://evil.example" }))).toThrow(

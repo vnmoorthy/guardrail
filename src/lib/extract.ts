@@ -1,4 +1,10 @@
 import * as cheerio from "cheerio";
+import http from "http";
+import https from "https";
+import type { LookupFunction } from "net";
+import { isIP } from "net";
+import { Readable } from "stream";
+import zlib from "zlib";
 
 import { GuardrailError } from "./errors";
 import { assertPublicUrl } from "./netguard";
@@ -20,8 +26,9 @@ export const MAX_REDIRECTS = 5;
  */
 export async function fetchPage(
   rawUrl: string,
-  opts: { resolve?: (host: string) => Promise<string[]> } = {}
+  opts: { resolve?: (host: string) => Promise<string[]>; fetch?: PinnedFetch } = {}
 ): Promise<string> {
+  const doFetch = opts.fetch ?? pinnedFetch;
   let url: URL;
   try {
     url = new URL(rawUrl);
@@ -33,10 +40,10 @@ export async function fetchPage(
 
   let res: Response | undefined;
   for (let hop = 0; ; hop++) {
-    await assertPublicUrl(url, opts.resolve);
+    const addresses = await assertPublicUrl(url, opts.resolve);
     const host = url.hostname;
     try {
-      res = await fetch(url, {
+      res = await doFetch(url, addresses, {
         headers: {
           "user-agent": UA,
           accept: "text/html,application/xhtml+xml,text/plain;q=0.9,*/*;q=0.8",
@@ -104,6 +111,72 @@ export async function fetchPage(
   }
   return readCapped(res, host);
 }
+
+export type PinnedFetch = (
+  url: URL,
+  addresses: string[],
+  init: { headers: Record<string, string>; redirect: "manual"; signal: AbortSignal }
+) => Promise<Response>;
+
+const NULL_BODY = new Set([101, 204, 205, 304]);
+
+/**
+ * GET a URL, connecting only to `addresses` (already checked by the SSRF
+ * guard) instead of resolving the host name again, which would let a
+ * DNS-rebinding name swap in a private address between check and connect.
+ * TLS still verifies the certificate for the URL's host name. Never follows
+ * redirects; fetchPage re-checks each hop.
+ */
+export const pinnedFetch: PinnedFetch = (url, addresses, init) =>
+  new Promise<Response>((resolve, reject) => {
+    const lookup: LookupFunction = (_host, options, cb) => {
+      const all = addresses.map((address) => ({ address, family: isIP(address) }));
+      if (options.all) (cb as (e: null, a: typeof all) => void)(null, all);
+      else cb(null, all[0].address, all[0].family);
+    };
+    const mod = url.protocol === "https:" ? https : http;
+    const req = mod.request(
+      url,
+      {
+        method: "GET",
+        headers: { ...init.headers, "accept-encoding": "gzip, deflate, br" },
+        lookup,
+        signal: init.signal,
+      },
+      (msg) => {
+        const headers = new Headers();
+        for (const [k, v] of Object.entries(msg.headers)) {
+          if (v !== undefined) headers.set(k, Array.isArray(v) ? v.join(", ") : v);
+        }
+        const status = msg.statusCode ?? 502;
+        if (NULL_BODY.has(status)) {
+          msg.resume();
+          resolve(new Response(null, { status, headers }));
+          return;
+        }
+        const encoding = (msg.headers["content-encoding"] ?? "").toLowerCase();
+        const decoded =
+          encoding === "gzip" || encoding === "x-gzip"
+            ? msg.pipe(zlib.createGunzip())
+            : encoding === "deflate"
+              ? msg.pipe(zlib.createInflate())
+              : encoding === "br"
+                ? msg.pipe(zlib.createBrotliDecompress())
+                : msg;
+        if (decoded !== msg) msg.on("error", (e) => decoded.destroy(e));
+        headers.delete("content-encoding");
+        headers.delete("content-length");
+        resolve(
+          new Response(Readable.toWeb(decoded as Readable) as ReadableStream<Uint8Array>, {
+            status: status < 200 || status > 599 ? 502 : status,
+            headers,
+          })
+        );
+      }
+    );
+    req.on("error", reject);
+    req.end();
+  });
 
 /** Read a response body, refusing anything beyond MAX_PAGE_BYTES. */
 async function readCapped(res: Response, host: string): Promise<string> {

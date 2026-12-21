@@ -67,6 +67,8 @@ function isPrivateV6(ip: string): boolean {
     const v4 = `${g[6] >> 8}.${g[6] & 255}.${g[7] >> 8}.${g[7] & 255}`;
     return isPrivateV4(v4);
   }
+  if (g[0] === 0x2002) return true; // 6to4 (2002::/16) can tunnel to any IPv4, private included
+  if (g[0] === 0x64 && g[1] === 0xff9b && g[2] === 1) return true; // local-use NAT64 (64:ff9b:1::/48)
   // NAT64 (64:ff9b::/96) wraps an IPv4 address
   if (g[0] === 0x64 && g[1] === 0xff9b) {
     return isPrivateV4(`${g[6] >> 8}.${g[6] & 255}.${g[7] >> 8}.${g[7] & 255}`);
@@ -92,11 +94,13 @@ const REFUSED = "Guardrail only checks public web pages, not addresses on this c
 /**
  * Validate a URL before every fetch hop: http(s) only, no credentials,
  * default ports only, and a host that resolves exclusively to public IPs.
+ * Returns the checked addresses: the caller must connect to one of these
+ * (not resolve the name again), so DNS can't change its answer in between.
  */
 export async function assertPublicUrl(
   url: URL,
   resolve: (host: string) => Promise<string[]> = defaultResolve
-): Promise<void> {
+): Promise<string[]> {
   if (url.protocol !== "http:" && url.protocol !== "https:") {
     throw new GuardrailError("bad_input", "Only http and https pages can be checked.");
   }
@@ -110,7 +114,7 @@ export async function assertPublicUrl(
   if (!host || BLOCKED_NAMES.test(host)) throw new GuardrailError("bad_input", REFUSED);
   if (isIP(host)) {
     if (isPrivateAddress(host)) throw new GuardrailError("bad_input", REFUSED);
-    return;
+    return [host];
   }
   if (!host.includes(".")) throw new GuardrailError("bad_input", REFUSED);
   let addrs: string[];
@@ -125,6 +129,7 @@ export async function assertPublicUrl(
   if (addrs.length === 0 || addrs.some(isPrivateAddress)) {
     throw new GuardrailError("bad_input", REFUSED);
   }
+  return addrs;
 }
 
 async function defaultResolve(host: string): Promise<string[]> {

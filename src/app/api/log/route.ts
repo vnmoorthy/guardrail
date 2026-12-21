@@ -1,4 +1,4 @@
-import { assertLocalHost, assertTrustedRequest } from "@/lib/api";
+import { assertLocalHost, assertOwner, assertTrustedRequest, requireJson } from "@/lib/api";
 import { errorResponse } from "@/lib/errors";
 import { clearLog, readLog } from "@/lib/store";
 
@@ -17,7 +17,9 @@ export async function GET(request: Request) {
 
 export async function DELETE(request: Request) {
   try {
-    assertTrustedRequest(request);
+    const kind = assertTrustedRequest(request);
+    if (kind !== "same-origin") requireJson(request);
+    await assertOwner(request, kind);
     await clearLog();
     return Response.json({ ok: true });
   } catch (err) {

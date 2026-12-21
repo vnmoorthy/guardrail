@@ -12,7 +12,7 @@ import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
 import { z } from "zod";
 import { runCheck } from "../src/lib/check";
-import { formatAmount } from "../src/lib/rules-engine";
+import { formatResult, money } from "../src/lib/mcp-format";
 import { ensureEnv } from "../src/lib/env";
 import { RULE_NAMES, loadRules, readLog, updateRule } from "../src/lib/store";
 import type { CheckResult } from "../src/lib/types";
@@ -31,41 +31,6 @@ const server = new McpServer({ name: "guardrail", version: GUARDRAIL_VERSION });
 const STOP_INSTRUCTION =
   "Call this BEFORE completing any purchase, subscription or booking. " +
   "If the decision is ASK or BLOCK, stop and show the user the reasons — do not proceed.";
-
-const money = (n: number | null, currency = "USD") => (n === null ? "—" : formatAmount(n, currency));
-
-function formatResult(r: CheckResult): string {
-  const verdict = r.decision === "ASK" ? "ASK ME" : r.decision;
-  const c = r.costs;
-  const lines: string[] = [
-    `DECISION: ${verdict}${r.site ? ` — ${r.site}` : ""} (${r.latency_ms} ms, model ${r.model})`,
-    `Costs: due today ${money(c.due_today, c.currency)} · recurring ${money(c.recurring, c.currency)}${c.billing_period ? ` ${c.billing_period}` : ""} · est. first year ${money(c.first_year_total, c.currency)}`,
-    "",
-    ...r.reasons.map((reason) => {
-      const tag = `[${reason.severity.toUpperCase()}]`;
-      const evidence = reason.evidence
-        ? `\n    evidence: "${reason.evidence}"`
-        : reason.evidence_unverified
-          ? "\n    evidence: (the model's quote was not found on the page — treat with care)"
-          : "";
-      return `${tag} ${reason.message}${evidence}`;
-    }),
-  ];
-  if (r.reasons.length === 0) lines.push("No catches found.");
-  lines.push(
-    "",
-    r.decision === "ALLOW"
-      ? "Cleared under the user's rules. You may proceed."
-      : "STOP: do not complete this purchase. Show the user the reasons above and let them decide."
-  );
-  if (r.trial_days) {
-    lines.push(
-      "",
-      `NOTE: ${r.trial_days}-day free trial — tell the user to set a reminder before it converts to paid (the Guardrail web app can download one as a calendar file).`
-    );
-  }
-  return lines.join("\n");
-}
 
 function failure(err: unknown) {
   return {
@@ -93,7 +58,9 @@ server.registerTool(
       page_text: z
         .string()
         .optional()
-        .describe("Visible text of the page, if you already have it or the URL can't be fetched"),
+        .describe(
+          "Visible text of the page, only if the URL can't be fetched. Guardrail always reads the URL itself when given; text you supply can't be verified, so it never gets ALLOW."
+        ),
       intent: z
         .string()
         .describe("What the user asked for, e.g. 'buy the cheapest Photoshop plan'"),

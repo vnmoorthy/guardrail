@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { assertTrustedRequest, describeIssues, readJson } from "@/lib/api";
+import { assertOwner, assertTrustedRequest, describeIssues, readJson } from "@/lib/api";
 import { GuardrailError, errorResponse } from "@/lib/errors";
 import { approveOverride } from "@/lib/store";
 import { CheckSource } from "@/lib/types";
@@ -14,7 +14,10 @@ const ApproveSchema = z.object({
 /** Record "approve anyway": the user goes ahead despite ASK/BLOCK. */
 export async function POST(request: Request) {
   try {
-    assertTrustedRequest(request, { json: true });
+    // The Guardrail extension's own "Approve anyway" button stays allowed;
+    // other non-browser clients (an agent with a shell) need the owner token.
+    const kind = assertTrustedRequest(request, { json: true, extension: true });
+    if (kind !== "extension") await assertOwner(request, kind);
     const parsed = ApproveSchema.safeParse(await readJson(request));
     if (!parsed.success) {
       throw new GuardrailError("bad_input", describeIssues(parsed.error.issues));

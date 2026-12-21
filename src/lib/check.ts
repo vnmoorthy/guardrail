@@ -40,13 +40,18 @@ export function stripQueryAndHash(url: string): string {
   }
 }
 
+/** Site label for a check made from page text an AI agent supplied itself. */
+export const AGENT_TEXT_LABEL = "text supplied by the agent";
+
 /**
  * The one end-to-end path every surface uses — API route, MCP server, demo.
  * Fetch (if needed) → LLM extraction → deterministic rules → verdict → log.
  *
- * If both `url` and `pageText` are given, the text wins (it is what the user
- * actually sees, e.g. from the extension). If only a URL is given and it
- * cannot be fetched, a GuardrailError("fetch_failed") explains what to do.
+ * Web and extension: if both `url` and `pageText` are given, the text wins
+ * (it is what the user actually sees). MCP: an agent's text is unverified,
+ * so the URL is always fetched first; the agent's text is used only when the
+ * fetch fails or finds no price, it can never produce ALLOW, and the result
+ * is labelled "text supplied by the agent" instead of the URL's site.
  */
 export async function runCheck(
   req: CheckRequest,
@@ -55,34 +60,65 @@ export async function runCheck(
   const start = Date.now();
   ensureEnv();
   const source = opts.source ?? req.source ?? "web";
+  const supplied = req.pageText?.trim() ?? "";
 
-  let pageText = req.pageText?.trim() ?? "";
-  if (!pageText && req.url) {
-    pageText = htmlToReadableText(await fetchPage(req.url));
-    if (!pageText) {
+  const fetchText = async (url: string) => {
+    const text = htmlToReadableText(await fetchPage(url));
+    if (!text) {
       throw new GuardrailError(
         "fetch_failed",
-        `${hostOf(req.url) ?? "That page"} has no readable text without JavaScript. Paste the page text instead, or use the Chrome extension.`
+        `${hostOf(url) ?? "That page"} has no readable text without JavaScript. Paste the page text instead, or use the Chrome extension.`
       );
     }
-  }
-  if (!pageText) {
-    throw new GuardrailError("bad_input", "Provide a page URL or paste the page text.");
-  }
+    return text;
+  };
 
-  const { text, trimmed } = trimForLlm(pageText);
-  const llm = await extractTerms(text, req.intent);
-  const { model, latency_ms: llmMs } = llm;
-  const rules = await loadRules();
-  const { extraction, decision, reasons } = applyEvidenceCheck(
-    normaliseExtraction(llm.extraction),
-    pageText,
-    rules,
-    req.max_price_usd
-  );
+  let analysed: Analysis | undefined;
+  let fromAgent = false;
+  if (source === "mcp" && req.url) {
+    try {
+      analysed = await analyse(await fetchText(req.url), req);
+    } catch (err) {
+      if (!supplied || !isGuardrailError(err) || err.code !== "fetch_failed") throw err;
+    }
+    const noPrice =
+      analysed &&
+      analysed.extraction.price_today.value === null &&
+      analysed.extraction.recurring_price.value === null;
+    if (supplied && (!analysed || noPrice)) {
+      analysed = await analyse(supplied, req);
+      fromAgent = true;
+    }
+  } else {
+    let pageText = supplied;
+    if (!pageText && req.url) pageText = await fetchText(req.url);
+    if (!pageText) {
+      throw new GuardrailError("bad_input", "Provide a page URL or paste the page text.");
+    }
+    analysed = await analyse(pageText, req);
+    fromAgent = source === "mcp";
+  }
+  if (!analysed) throw new GuardrailError("bad_input", "Provide a page URL or paste the page text.");
+
+  const { extraction, model, llmMs, trimmed } = analysed;
+  let { decision, reasons } = analysed;
+  if (fromAgent) {
+    reasons = [
+      {
+        rule: "evidence",
+        severity: "ask",
+        message:
+          "These terms come from text the AI agent supplied, not from a page Guardrail read itself, so they can't be confirmed. Check the real checkout page before paying.",
+        evidence: null,
+      },
+      ...reasons,
+    ];
+    if (decision === "ALLOW") decision = "ASK";
+  }
   const costs = computeCosts(extraction);
   const latency_ms = Date.now() - start;
-  const site = hostOf(req.url);
+  const site = fromAgent ? AGENT_TEXT_LABEL : hostOf(req.url);
+  const url = fromAgent ? undefined : req.url;
 
   let id = "";
   if (opts.log !== false) {
@@ -96,7 +132,7 @@ export async function runCheck(
         source,
         decision,
         site: site ?? null,
-        url: req.url ? stripQueryAndHash(req.url) : null,
+        url: url ? stripQueryAndHash(url) : null,
         intent: req.intent ?? null,
         price_today: costs.due_today,
         recurring_price: costs.recurring,
@@ -123,12 +159,30 @@ export async function runCheck(
     latency_ms,
     llm_latency_ms: llmMs,
     model,
-    url: req.url,
+    url,
     site,
     intent: req.intent,
     trial_days: extraction.trial_days.value,
     text_trimmed: trimmed,
   };
+}
+
+type Analysis = {
+  extraction: Extraction;
+  decision: Decision;
+  reasons: Reason[];
+  model: string;
+  llmMs: number;
+  trimmed: boolean;
+};
+
+/** LLM extraction + rules + evidence check for one page text. */
+async function analyse(pageText: string, req: CheckRequest): Promise<Analysis> {
+  const { text, trimmed } = trimForLlm(pageText);
+  const llm = await extractTerms(text, req.intent);
+  const rules = await loadRules();
+  const checked = applyEvidenceCheck(normaliseExtraction(llm.extraction), pageText, rules, req.max_price_usd);
+  return { ...checked, model: llm.model, llmMs: llm.latency_ms, trimmed };
 }
 
 /** Rules built from list items, whose quote the model may leave out. */
