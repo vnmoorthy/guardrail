@@ -158,6 +158,8 @@ With the same page text and the same default rules:
 **Steps:** open http://localhost:3000 and watch the ADT replay; then click the ADT example and
 press Check. Compare the "Due today", "First year" and "Checked in" figures.
 
+**Status: fixed** in 2ff0316 and 7126b80: the replay is now a real run of the fixed code (primary model, 0.98 s) and shows the same as a live check: BLOCK, due today $599.00, first year $1,198.88 ("$599.00 required purchase today + 12 × $49.99"), early-cancellation block.
+
 ### Bug 2 (high): the ADT check is not repeatable
 
 Six live runs of the same example, same rules:
@@ -177,6 +179,8 @@ panel change. **Likely cause:** the model's extraction is unstable on this page 
 to a real quote; a quote that does not match the field). The rules only act on non-null values
 (`src/lib/rules-engine.ts` line 198) and the quote is not checked against the field's meaning.
 
+**Status: fixed** in 2ff0316: a verified "Early cancel fees apply" with a null value (or a page sentence saying so, with a lock-in over a month) is a fee unless negated; a cancel method needs a quote about cancelling; 12 of 12 live runs gave identical decision, costs, early-fee reason and cancel method ("not stated"). Only "other catches" can still vary.
+
 ### Bug 3 (medium): first-year total disagrees with the plans table
 
 The header says **$1,198.88** (12 × $49.99 + the required $599 system purchase). "Plans side by
@@ -188,6 +192,8 @@ same card the two numbers read as a contradiction.
 **Steps:** run the ADT example, compare the header's "First year" with the plans table's "First
 year" column. **Where:** `planRows()` / `planFirstYear()` in `src/lib/rules-engine.ts` vs
 `computeCosts()`.
+
+**Status: fixed** in 2ff0316: the priced plan's row now includes the required $599 purchase ($1,198.88, same as the header), and no row is marked "Cheapest over a year" while rows are not like for like. The footnote text lives in `VerdictCard.tsx` (another lane) and is unchanged.
 
 ### Bug 4 (medium): ADT takes 15–16 s, not "a second or two"
 
@@ -208,6 +214,8 @@ Only `.env.local` and `data/owner-token` are written mode 0600. `data/rules.json
 `data/activity_log.json` use the default umask, so on a shared Mac another user may be able to read
 the activity log. See `docs/SECURITY.md`.
 
+**Status: fixed** in ead2d3c: `data/rules.json` and `data/activity_log.json` are written with mode 0600 (unit test checks both).
+
 ### Bug 6 (low): the example chips need a key — **[desktop-session]**
 
 On `e7cfbe9` with no key, clicking a saved example returned "AI model not connected". Still true
@@ -220,6 +228,7 @@ re-run here because this session has a key.
   url"}` now answers 400 "Enter a full web address, like https://example.com/pricing."
 - **"Connect" clipped in the nav at 375 px** — the nav code (`src/components/SiteNav.tsx`) has not
   changed since `e7cfbe9`; not re-rendered here (no Playwright installed). Presumed still present.
+  **Status: fixed** in 110be94: tighter nav spacing below 400 px; in a headless browser "Connect" ends at x=259 with no overflow at both 375 px and 360 px.
 - **Example chips need a key** — see bug 6.
 
 ## What was not covered
