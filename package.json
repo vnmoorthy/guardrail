@@ -2,17 +2,36 @@
   "name": "guardrail",
   "version": "0.1.0",
   "private": true,
-  "description": "Guardrail — your money rules, enforced on any AI agent",
+  "description": "Guardrail \u2014 your money rules, enforced on any AI agent",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/vnmoorthy/guardrail.git"
+  },
+  "keywords": [
+    "mcp",
+    "ai-agents",
+    "shopping",
+    "subscriptions",
+    "fireworks",
+    "chrome-extension"
+  ],
+  "engines": {
+    "node": ">=22"
+  },
   "scripts": {
     "predev": "node -e \"require('fs').rmSync('.next',{recursive:true,force:true})\"",
     "dev": "next dev -H 127.0.0.1",
     "build": "next build",
-    "start": "next start -H 127.0.0.1",
+    "start": "node scripts/start.mjs",
     "demo": "tsx scripts/demo.ts",
     "mcp": "tsx mcp/server.ts",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
-    "mcp:smoke": "tsx scripts/mcp-smoke.ts"
+    "mcp:smoke": "tsx scripts/mcp-smoke.ts",
+    "setup": "node scripts/setup.mjs",
+    "doctor": "node scripts/doctor.mjs",
+    "package:extension": "node scripts/package-extension.mjs"
   },
   "dependencies": {
     "@modelcontextprotocol/sdk": "^1.12.0",
