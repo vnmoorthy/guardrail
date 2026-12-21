@@ -1,0 +1,5 @@
+blank_issues_enabled: true
+contact_links:
+  - name: Install help
+    url: https://github.com/vnmoorthy/guardrail/blob/main/INSTALL.md#troubleshooting
+    about: Run `npm run doctor` first; INSTALL.md has a fix for each check.

@@ -29,19 +29,24 @@ More captures: [ALLOW verdict](docs/screenshots/home-allow-verdict.png) ·
 [rules page](docs/screenshots/rules-page.png) · [activity log](docs/screenshots/activity-page.png) ·
 [connect page](docs/screenshots/connect-page.png)
 
-## 60-second quick start
+## Quick start
 
-Requirements: Node.js 22+ and a Fireworks API key.
+Requirements: Node.js 22+, git and a Fireworks API key
+([create one](https://app.fireworks.ai/settings/users/api-keys)).
 
 ```bash
-npm install
-cp .env.example .env.local      # then set FIREWORKS_API_KEY in .env.local
-npm run dev                     # http://localhost:3000
+git clone https://github.com/vnmoorthy/guardrail.git && cd guardrail
+npm run setup                   # installs, asks for your key (hidden), builds
+npm start                       # http://localhost:3000
 ```
 
 Open <http://localhost:3000>, pick an example (ADT monitoring plans → **Block**, Coursera Plus →
 **Ask me**, The Pragmatic Programmer ebook → **Allow**) or paste any pricing/checkout page, and press
-**Check**.
+**Check**. Something off? `npm run doctor` checks everything and says how to fix it.
+
+Docker, manual install, connecting Claude Code / Claude Desktop / the extension, updating and
+uninstalling: see **[INSTALL.md](INSTALL.md)**. Guardrail is a single-user local app with no login:
+don't expose it to the internet.
 
 Without a key the app still runs: the rules, activity and connect pages work, and the checker
 explains how to add the key.
@@ -317,22 +322,28 @@ rules.json        default rules (read-only); data/ holds your rules and activity
 
 | Command | What it does | Status on 2026-12-20 |
 | --- | --- | --- |
-| `npm test` | Unit tests: rules engine, evidence checks, SSRF guard, store, schemas, ICS, LLM client | 169 tests in 9 files pass |
+| `npm test` | Unit tests: rules engine, evidence checks, SSRF guard, store, schemas, ICS, LLM client | 237 tests in 13 files pass (fresh clone) |
 | `npm run typecheck` | TypeScript check | passes |
-| `npm run build` | Production build (don't run while `npm run dev` is running; they share `.next`) | — |
+| `npm run build` | Production build (don't run while `npm run dev` is running; they share `.next`) | passes (fresh clone) |
+| `npm run doctor` | Checks Node, dependencies, build, key, port, MCP server and `data/`, with a fix for each failure | runs |
+| `npm run package:extension` | Zips `extension/` (without `tools/` and `store/`) to `dist/guardrail-extension-<version>.zip` | 17 files, unzip -t clean |
 | `npm run demo` | Runs the three saved examples through the full pipeline and prints a verdict table | 3/3 expected |
 | `npm run mcp:smoke` | Starts the MCP server over stdio and calls its tools (live model calls) | passes |
 
 - **Browser e2e:** Playwright specs live in `tests/e2e/` (home, example chips, verdict actions,
-  rules, activity, pages, 390px mobile). They are not wired into `npm test`: `@playwright/test` is
-  not in `devDependencies` yet, and the specs call the live model. The last recorded run passed 16 of
+  rules, activity, pages, 390px mobile). They are not wired into `npm test` or CI because the
+  specs call the live model; run them with `npx playwright test` (`npx playwright install chromium`
+  once). The last recorded run passed 16 of
   18 tests, with two known mobile-layout bugs marked `fixme`. Run from an isolated copy of the repo
   so tests never touch your real `data/`.
 - **Extension e2e:** `extension/tools/e2e.mjs` drives a headless Chromium against a throwaway dev
   server (needs `playwright-core` and live checks; see [`extension/README.md`](extension/README.md)).
 
-Useful scripts: `npm run dev` (web app + API on `127.0.0.1:3000`), `npm run mcp` (MCP server over
-stdio).
+CI ([`.github/workflows/ci.yml`](.github/workflows/ci.yml)) runs typecheck, unit tests, the build and
+the extension package on Node 22 for every push and pull request, with no secrets and no model calls.
+
+Useful scripts: `npm start` (production build on `127.0.0.1:3000`, `PORT` to change), `npm run dev`
+(live reload), `npm run mcp` (MCP server over stdio). See [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## Demo examples
 
@@ -402,3 +413,7 @@ and orchestration used the Claude desktop app.
 
 **At runtime**, the app calls Fireworks-hosted **GLM 5.3 Flash Ultra-fast**, falling back to
 **GLM 5.3 Flash** (see [Models](#models)).
+
+## License
+
+[MIT](LICENSE)

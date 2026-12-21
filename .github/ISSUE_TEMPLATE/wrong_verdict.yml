@@ -1,0 +1,22 @@
+name: Wrong verdict
+description: Guardrail misread a page or gave the wrong Allow / Ask me / Block
+labels: [accuracy]
+body:
+  - type: input
+    id: url
+    attributes:
+      label: Page URL (if public)
+  - type: dropdown
+    id: got
+    attributes:
+      label: Verdict you got
+      options: [Allow, Ask me, Block, Error]
+    validations:
+      required: true
+  - type: textarea
+    id: why
+    attributes:
+      label: What's wrong with it?
+      description: Quote the merchant's own words where you can. Don't include personal or payment details.
+    validations:
+      required: true

@@ -4,7 +4,7 @@ import net from "net";
 import os from "os";
 import path from "path";
 import zlib from "zlib";
-import { afterAll, describe, expect, it } from "vitest";
+import { afterAll, describe, expect, it, vi } from "vitest";
 import {
   ROOT, crc32, makeZip, nodeOk, portFree, readEnvValue, setEnvValue, shellQuote, verifyKey, writeKey,
 } from "../scripts/lib.mjs";
@@ -49,11 +49,13 @@ describe(".env.local editing", () => {
 describe("key check", () => {
   const fake = (status: number) => async () => new Response("{}", { status });
   it("maps Fireworks answers without a model call", async () => {
+    vi.stubEnv("GUARDRAIL_SKIP_KEY_CHECK", "");
     expect(await verifyKey("k", { fetchImpl: fake(200) })).toBe("accepted");
     expect(await verifyKey("k", { fetchImpl: fake(401) })).toBe("rejected");
     expect(await verifyKey("k", { fetchImpl: fake(403) })).toBe("rejected");
     expect(await verifyKey("k", { fetchImpl: fake(503) })).toBe("unreachable");
     expect(await verifyKey("k", { fetchImpl: () => Promise.reject(new Error("offline")) })).toBe("unreachable");
+    vi.unstubAllEnvs();
   });
 });
 
