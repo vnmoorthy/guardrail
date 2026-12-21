@@ -375,6 +375,45 @@ export function normaliseExtraction(ex: Extraction, pageText?: string): Extracti
     if (pricePlan.length === 0) return true;
     return names.length > 0 && names.every((n) => pricePlan.some((p) => same(n, p)));
   };
+  // A trial counts only for the plan being priced: a trial whose quote or
+  // wording names another plan ("Enterprise: start free for 30 days" next to
+  // Team at $4/user/month) doesn't delay this plan's charges. When the plans
+  // can't be told apart, the trial is kept as before.
+  const trialText = [out.trial_days.quote, out.trial_converts_on_or_after.quote, out.trial_converts_on_or_after.value]
+    .filter((t): t is string => !!t)
+    .join(" ");
+  if (trialText && (out.trial_days.value !== null || out.trial_converts_on_or_after.value !== null)) {
+    const priced = out.recurring_price.value ?? out.price_today.value;
+    const byPrice =
+      priced === null ? [] : (out.plans ?? []).filter((p) => p.price !== null && Math.abs(p.price - priced) < 0.005);
+    const pricedPlans = [
+      ...pricePlan,
+      ...(byPrice.length === 1 ? [normaliseForMatch(byPrice[0].name)] : []),
+    ];
+    const trialPlans = planNamesIn(trialText, out);
+    const same = (a: string, b: string) => a.includes(b) || b.includes(a);
+    if (
+      pricedPlans.length > 0 &&
+      trialPlans.length > 0 &&
+      !trialPlans.some((t) => pricedPlans.some((p) => same(t, p)))
+    ) {
+      const days = out.trial_days.value;
+      out = {
+        ...out,
+        trial_days: { value: null, quote: null },
+        trial_converts_on_or_after: { value: null, quote: null },
+        trial_requires_card: undefined,
+        other_catches: [
+          ...out.other_catches,
+          {
+            name: `The page mentions a ${days ? `${days}-day ` : ""}trial for another plan; it doesn't apply to this one.`,
+            quote: out.trial_days.quote ?? out.trial_converts_on_or_after.quote ?? "",
+          },
+        ],
+      };
+    }
+  }
+
   if (out.renewal_price !== undefined || out.renewal_period !== undefined) {
     const rp = out.renewal_price;
     const per = out.renewal_period;

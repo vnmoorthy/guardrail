@@ -86,3 +86,53 @@ describe("per-month price billed yearly (model says annual)", () => {
     }
   });
 });
+
+describe("a trial belongs to the plan being priced", () => {
+  const page =
+    "Team $4 per user/month. Enterprise $21 per user/month. Start free for 30 days. Enterprise free trial: try Enterprise free for 30 days.";
+  const plans = [
+    { name: "Free", price: 0, period: "monthly" as const, quote: "Free $0" },
+    { name: "Team", price: 4, period: "monthly" as const, quote: "Team $4 per user/month" },
+    { name: "Enterprise", price: 21, period: "monthly" as const, quote: "Enterprise $21 per user/month" },
+  ];
+  it("GitHub: Team at $4/user/month gets no Enterprise-only 30-day trial", () => {
+    const ex = extraction({
+      recurring_price: ev(4, "$4 per user/month"),
+      billing_period: ev("monthly" as const, "$4 per user/month"),
+      trial_days: ev(30, "try Enterprise free for 30 days"),
+      trial_converts_on_or_after: ev("30-day free trial of Enterprise", "try Enterprise free for 30 days"),
+      plans,
+    });
+    const r = judge(ex, page, { allow_subscriptions: "allow" });
+    expect(r.extraction.trial_days.value).toBeNull();
+    expect(r.costs.first_year_total).toBe(48);
+    expect(r.costs.first_year_breakdown).not.toContain("trial");
+    const note = r.reasons.find((x) => x.rule === "other_catches");
+    expect(note?.message).toContain("The page mentions a 30-day trial for another plan");
+    expect(note?.severity).toBe("info");
+  });
+  it("a trial for the priced plan still counts", () => {
+    const ex = extraction({
+      price_today: ev(0, "Start free for 30 days"),
+      recurring_price: ev(21, "Enterprise $21 per user/month"),
+      billing_period: ev("monthly" as const, "Enterprise $21 per user/month"),
+      trial_days: ev(30, "try Enterprise free for 30 days"),
+      trial_converts_on_or_after: ev("after 30 days", "try Enterprise free for 30 days"),
+      plans,
+    });
+    const r = judge(ex, page, { allow_subscriptions: "allow", monthly_budget_usd: 500 });
+    expect(r.extraction.trial_days.value).toBe(30);
+    expect(r.costs.first_year_breakdown).toContain("30-day free trial");
+  });
+  it("when the plan can't be told, the trial is kept", () => {
+    const ex = extraction({
+      price_today: ev(0, "Start free for 30 days"),
+      recurring_price: ev(4, "$4 per user/month"),
+      billing_period: ev("monthly" as const, "$4 per user/month"),
+      trial_days: ev(30, "Start free for 30 days"),
+      trial_converts_on_or_after: ev("after 30 days", "Start free for 30 days"),
+    });
+    const r = judge(ex, page, { allow_subscriptions: "allow" });
+    expect(r.extraction.trial_days.value).toBe(30);
+  });
+});
