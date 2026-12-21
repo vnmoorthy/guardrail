@@ -11,7 +11,7 @@ import {
   planRows,
 } from "../src/lib/rules-engine";
 import { ExtractionSchema } from "../src/lib/types";
-import { EXIT_NOT_STATED, exitLines, exitText, firstYearLabel, summarise } from "../src/lib/format";
+import { EXIT_NOT_STATED, exitLines, exitText, firstYearLabel, needsPastedText, summarise } from "../src/lib/format";
 import { ev, extraction, rules } from "./fixtures";
 
 const rulesOf = (ex: ReturnType<typeof extraction>, over = {}) =>
@@ -310,5 +310,12 @@ describe("exit terms and minimum totals in text output", () => {
     });
     expect(s).toContain("How do I get out?");
     expect(s).toContain("- Refund: Not stated on this page. Ask the seller.");
+  });
+});
+
+describe("Can't read this page?", () => {
+  it("a no-price result opens the paste box; a priced one doesn't", () => {
+    expect(needsPastedText(evaluate(extraction(), rules()))).toBe(true);
+    expect(needsPastedText(evaluate(extraction({ price_today: ev(5), billing_period: ev("one_time" as const) }), rules()))).toBe(false);
   });
 });

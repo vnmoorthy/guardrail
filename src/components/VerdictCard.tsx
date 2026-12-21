@@ -139,33 +139,34 @@ function PlansTable({ result }: { result: CheckResult }) {
         Plans side by side
       </h3>
       <div className="overflow-x-auto rounded-2xl border border-line">
-        <table className="w-full min-w-[32rem] text-left text-sm">
-          <caption className="sr-only">Plans on this page with the price shown and the first-year cost</caption>
+        <table className="w-full text-left text-sm">
+          <caption className="sr-only">Plans on this page with the price shown, the first-year cost and the page&apos;s own words</caption>
           <thead className="bg-surface-2 text-xs text-muted">
             <tr>
-              <th scope="col" className="px-4 py-2 font-medium">Plan</th>
-              <th scope="col" className="px-4 py-2 font-medium">Price shown</th>
-              <th scope="col" className="px-4 py-2 font-medium">First year</th>
-              <th scope="col" className="px-4 py-2 font-medium">On the page</th>
+              <th scope="col" className="px-3 py-2 font-medium sm:px-4">Plan</th>
+              <th scope="col" className="px-3 py-2 text-right font-medium sm:px-4">Price shown</th>
+              <th scope="col" className="px-3 py-2 text-right font-medium sm:px-4">First year</th>
             </tr>
           </thead>
           <tbody className="divide-y divide-line">
             {plans.map((p, i) => (
-              <tr key={`${p.name}-${i}`} className={p.cheapest ? "bg-allow-soft" : undefined}>
-                <th scope="row" className="px-4 py-2.5 font-medium">
-                  {p.name}
+              <tr key={`${p.name}-${i}`} className={`align-top ${p.cheapest ? "bg-allow-soft" : ""}`}>
+                <th scope="row" className="px-3 py-2.5 font-medium sm:px-4">
+                  <span className="block">{p.name}</span>
                   {p.cheapest ? (
-                    <span className="ml-2 rounded-md border border-allow-line px-1.5 py-0.5 text-[11px] font-semibold uppercase tracking-wide text-allow">
+                    <span className="mt-1 inline-block rounded-md border border-allow-line px-1.5 py-0.5 text-[11px] font-semibold uppercase tracking-wide text-allow">
                       Cheapest over a year
                     </span>
                   ) : null}
+                  <span className="mt-1 block break-words font-mono text-[12px] font-normal text-muted">
+                    <span className="sr-only">On the page: </span>“{p.quote}”
+                  </span>
                 </th>
-                <td className="num px-4 py-2.5">
+                <td className="num whitespace-nowrap px-3 py-2.5 text-right sm:px-4">
                   {money(p.price, cur)}
                   {perPeriod(p.period)}
                 </td>
-                <td className="num px-4 py-2.5 font-semibold">{money(p.first_year, cur)}</td>
-                <td className="px-4 py-2.5 font-mono text-[12.5px] text-muted">“{p.quote}”</td>
+                <td className="num whitespace-nowrap px-3 py-2.5 text-right font-semibold sm:px-4">{money(p.first_year, cur)}</td>
               </tr>
             ))}
           </tbody>

@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
+import { needsPastedText } from "@/lib/format";
 import type { CheckResult } from "@/lib/types";
 import { VerdictCard } from "./VerdictCard";
 
@@ -377,11 +378,6 @@ export function Checker({
       </div>
     </>
   );
-}
-
-/** True when a URL check found no price, so the person should paste the text they can see. */
-export function needsPastedText(r: Pick<CheckResult, "reasons">): boolean {
-  return r.reasons.some((x) => x.rule === "price_found");
 }
 
 function CantReadNote({ url }: { url: string }) {

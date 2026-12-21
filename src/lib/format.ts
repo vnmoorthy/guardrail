@@ -103,6 +103,11 @@ export function exitText(r: Pick<CheckResult, "exit">): string {
   ].join("\n");
 }
 
+/** True when a URL check found no price, so the web checker opens the paste box for the text the person sees. */
+export function needsPastedText(r: Pick<CheckResult, "reasons">): boolean {
+  return r.reasons.some((x) => x.rule === "price_found");
+}
+
 /** "First-year total" label value: "at least $120.00" when a required cost has no amount on the page. */
 export function firstYearLabel(c: CheckResult["costs"]): string {
   if (c.first_year_total === null) return money(null);
