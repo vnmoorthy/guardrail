@@ -65,7 +65,8 @@ Under the checker, click each chip under **"Or try a saved real page"**. Each ch
    - `npm run demo` on Dec 20, 2026: ASK ME, 0.62–0.77 s.
 2. **ADT Pro Install monitoring plans** (`adt.com`) → **BLOCK**, every time.
    - The block always includes "This locks you in for 36 months; your maximum commitment is 1 month." — quote: *"Req. min $599 pro installed system purchase and 36 mo. pro monitoring plan at $59.99/mo."* — and the early-cancellation fee.
-   - Don't promise the "due today" or first-year figures: the model sometimes reads the $599 system as due today and sometimes as a separate purchase, so those numbers (and whether a spending-limit reason appears) change from run to run. The verdict doesn't.
+   - Costs, the same on every run: due today **$599.00** (the required pro installed system purchase), recurring **$49.99/month**, first year **$1,198.88** ("$599.00 required purchase today + 12 × $49.99"), plus the spending-limit reason "Charges $599.00 today — above your spending limit of $100 per purchase." "How do I get out?" shows "There is a fee for cancelling early." and no cancel method (the page doesn't say how to cancel).
+   - 12 live runs on Dec 20, 2026 (`log: false`): identical decision, costs, early-fee reason and cancel method in all 12; 0.65–1.16 s. The list of "other catches" can still vary.
 3. **The Pragmatic Programmer, 20th Anniversary Edition (ebook)** (`pragprog.com`) → **ALLOW**
    - "Within your rules: $39.99 today, one-time", plus one fine-print note, "No discounts allowed" (quote: *"This title is not eligible for any sales, coupons, or other discounts."*). The note never changes the verdict. Costs: due today **$39.99**, recurring **None** (One-time purchase), first-year **$39.99**.
    - Demo-script latency 0.45–0.87 s.

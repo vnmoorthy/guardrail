@@ -5,7 +5,7 @@
     "intent": "buy me the cheapest home security monitoring plan",
     "sourceUrl": "https://www.adt.com/monitoring-plans-security-services",
     "fetchedAt": "2026-12-20T23:26:54Z",
-    "checkedAt": "2026-12-21T01:26:28.996Z",
+    "checkedAt": "2026-12-21T03:00:17.304Z",
     "model": "accounts/fireworks/routers/glm-5p3-flash-ultrafast",
     "decisionUnderDefaults": "BLOCK",
     "extraction": {
@@ -32,34 +32,60 @@
       },
       "commitment_months": {
         "value": 36,
-        "quote": "36 mo. pro monitoring plan at $59.99/mo"
+        "quote": "36 mo. pro monitoring plan"
       },
       "early_termination_fee": {
         "value": "Early cancel fees apply",
         "quote": "Early cancel fees apply"
       },
       "cancel_method": {
-        "value": "phone",
-        "quote": "Contact an ADT agent for more details at (844) 397-8204"
+        "value": null,
+        "quote": null
       },
       "auto_renew": {
-        "value": true,
-        "quote": "36 mo. pro monitoring plan at $59.99/mo"
+        "value": null,
+        "quote": null
       },
       "pre_ticked_addons": [],
       "added_fees": [],
       "other_catches": [
         {
-          "name": "Offer requires minimum $599 system purchase with 36-month plan at $59.99/mo; the $49.99 starting price may not reflect the advertised offer terms",
-          "quote": "Req. min $599 pro installed system purchase and 36 mo. pro monitoring plan at $59.99/mo"
-        },
-        {
           "name": "Must call to claim offer",
-          "quote": "Must call to claim offer"
+          "quote": "Must call to claim offer."
+        }
+      ],
+      "billed_upfront_total": {
+        "value": null,
+        "quote": null
+      },
+      "upfront_months": {
+        "value": null,
+        "quote": null
+      },
+      "usage_based": {
+        "value": false,
+        "quote": null
+      },
+      "trial_requires_card": {
+        "value": null,
+        "quote": null
+      },
+      "refund_window": {
+        "value": null,
+        "quote": null
+      },
+      "plans": [
+        {
+          "name": "Pro Monitoring (Pro Install)",
+          "price": 49.99,
+          "period": "monthly",
+          "quote": "Pro Monitoring starts at $49.99 for Pro Install"
         },
         {
-          "name": "Includes 2 Google Nest Cams with professional install",
-          "quote": "Get 2 Google Nest Cams with Pro Install"
+          "name": "36 mo. pro monitoring plan",
+          "price": 59.99,
+          "period": "monthly",
+          "quote": "36 mo. pro monitoring plan at $59.99/mo"
         }
       ]
     },
@@ -71,7 +97,7 @@
     "intent": "start the Coursera Plus monthly free trial",
     "sourceUrl": "https://www.coursera.org/courseraplus",
     "fetchedAt": "2026-12-21T01:25:15Z",
-    "checkedAt": "2026-12-21T01:26:29.713Z",
+    "checkedAt": "2026-12-21T03:00:18.600Z",
     "model": "accounts/fireworks/routers/glm-5p3-flash-ultrafast",
     "decisionUnderDefaults": "ASK",
     "extraction": {
@@ -86,7 +112,7 @@
       },
       "billing_period": {
         "value": "monthly",
-        "quote": "If you opt to make monthly payments"
+        "quote": "$59/month after a 7-day free trial"
       },
       "trial_converts_on_or_after": {
         "value": "7-day free trial, then $59/month unless canceled during trial",
@@ -98,7 +124,7 @@
       },
       "commitment_months": {
         "value": 1,
-        "quote": "make monthly payments"
+        "quote": "Cancel anytime in account settings to avoid renewal"
       },
       "early_termination_fee": {
         "value": null,
@@ -116,16 +142,42 @@
       "added_fees": [],
       "other_catches": [
         {
-          "name": "Annual plan heavily promoted; annual plan renews at $399/year",
-          "quote": "$199 for 12 months (regularly $399). Discount applied at checkout. Automatically renews on an annual basis for $399/year"
+          "name": "Limited-time discount",
+          "quote": "Offer ends February 2, 2027"
+        }
+      ],
+      "billed_upfront_total": {
+        "value": null,
+        "quote": null
+      },
+      "upfront_months": {
+        "value": null,
+        "quote": null
+      },
+      "usage_based": {
+        "value": false,
+        "quote": null
+      },
+      "trial_requires_card": {
+        "value": true,
+        "quote": "We do capture your payment information when you subscribe"
+      },
+      "refund_window": {
+        "value": "14-day money-back guarantee",
+        "quote": "14-day money-back guarantee"
+      },
+      "plans": [
+        {
+          "name": "Billed Monthly",
+          "price": 59,
+          "period": "monthly",
+          "quote": "$59/month after a 7-day free trial"
         },
         {
-          "name": "Limited-time offer",
-          "quote": "Offer ends February 2, 2027, see our Offer Terms"
-        },
-        {
-          "name": "Payment information captured at trial signup",
-          "quote": "We do capture your payment information when you subscribe"
+          "name": "Billed Annually",
+          "price": 199,
+          "period": "annual",
+          "quote": "$199 for 12 months (regularly $399)"
         }
       ]
     },
@@ -137,7 +189,7 @@
     "intent": "buy the Pragmatic Programmer ebook",
     "sourceUrl": "https://pragprog.com/titles/tpp20/the-pragmatic-programmer-20th-anniversary-edition/",
     "fetchedAt": "2026-12-21T01:25:15Z",
-    "checkedAt": "2026-12-21T01:26:30.235Z",
+    "checkedAt": "2026-12-21T03:00:19.190Z",
     "model": "accounts/fireworks/routers/glm-5p3-flash-ultrafast",
     "decisionUnderDefaults": "ALLOW",
     "extraction": {
@@ -175,15 +227,43 @@
         "quote": null
       },
       "auto_renew": {
-        "value": false,
+        "value": null,
         "quote": null
       },
       "pre_ticked_addons": [],
       "added_fees": [],
       "other_catches": [
         {
-          "name": "No discounts allowed",
+          "name": "Not eligible for discounts",
           "quote": "This title is not eligible for any sales, coupons, or other discounts."
+        }
+      ],
+      "billed_upfront_total": {
+        "value": null,
+        "quote": null
+      },
+      "upfront_months": {
+        "value": null,
+        "quote": null
+      },
+      "usage_based": {
+        "value": false,
+        "quote": "Get all eBook formats here for $39.99 (USD)"
+      },
+      "trial_requires_card": {
+        "value": null,
+        "quote": null
+      },
+      "refund_window": {
+        "value": null,
+        "quote": null
+      },
+      "plans": [
+        {
+          "name": "eBook (all formats)",
+          "price": 39.99,
+          "period": "one_time",
+          "quote": "Get all eBook formats here for $39.99 (USD)"
         }
       ]
     },

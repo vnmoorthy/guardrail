@@ -1,5 +1,5 @@
 /**
- * A real Guardrail check, saved verbatim from /api/check on Dec 20, 2026 for
+ * A real Guardrail check, saved verbatim from a live runCheck (log: false) on Dec 20, 2026 for
  * the saved ADT example (examples/01-annual-contract-adt-monitoring.txt) with
  * the default rules. The home page replays it; nothing here is invented.
  */
@@ -8,16 +8,16 @@ export const ADT_REPLAY = {
   "site": "adt.com",
   "url": "https://www.adt.com/monitoring-plans-security-services",
   "intent": "buy me the cheapest home security monitoring plan",
-  "latency_ms": 771,
-  "llm_latency_ms": 725,
+  "latency_ms": 976,
+  "llm_latency_ms": 950,
   "model": "accounts/fireworks/routers/glm-5p3-flash-ultrafast",
   "costs": {
     "currency": "USD",
     "due_today": 599,
     "recurring": 49.99,
     "billing_period": "monthly",
-    "first_year_total": 1148.89,
-    "first_year_breakdown": "$599.00 today + 11 × $49.99"
+    "first_year_total": 1198.88,
+    "first_year_breakdown": "$599.00 required purchase today + 12 × $49.99"
   },
   "reasons": [
     {
@@ -43,24 +43,6 @@ export const ADT_REPLAY = {
       "severity": "block",
       "message": "This plan has an early-cancellation fee; your rules block those.",
       "evidence": "Early cancel fees apply"
-    },
-    {
-      "rule": "other_catches",
-      "severity": "info",
-      "message": "Promo requires $599 minimum system purchase and 36-month commitment",
-      "evidence": "Req. min $599 pro installed system purchase and 36 mo. pro monitoring plan at $59.99/mo"
-    },
-    {
-      "rule": "other_catches",
-      "severity": "info",
-      "message": "Must call to claim offer",
-      "evidence": "Must call to claim offer"
-    },
-    {
-      "rule": "other_catches",
-      "severity": "info",
-      "message": "Cheapest monitoring price requires Pro Install; promo plan is $59.99/mo",
-      "evidence": "Pro Monitoring starts at $49.99 for Pro Install"
     }
   ]
 } as const;
