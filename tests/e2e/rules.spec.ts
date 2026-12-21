@@ -37,9 +37,9 @@ test("editing the spending limit and saving flips PragProg ALLOW → BLOCK; rese
   await page.goto("/rules");
   await expect(page.locator("#rule-budget")).toHaveValue("20");
   await page.getByRole("button", { name: "Reset to defaults" }).click();
-  await expect(page.getByText("Reset every rule?")).toBeVisible();
+  await expect(page.getByText("Reset every rule to the defaults, un-pause agents, and clear blocked stores, trusted stores and the monthly total?")).toBeVisible();
   await page.getByRole("button", { name: "Reset", exact: true }).click();
-  await expect(page.getByText("Rules reset to the defaults")).toBeVisible();
+  await expect(page.getByText("Reset: default rules, agents un-paused, store lists and monthly total cleared")).toBeVisible();
   await expect(page.locator("#rule-budget")).toHaveValue("100");
   const reset = await (await page.request.get("/api/rules")).json();
   expect(reset.rules.monthly_budget_usd).toBe(100);

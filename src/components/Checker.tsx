@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { needsPastedText } from "@/lib/format";
+import { BAD_URL_MESSAGE, normaliseUrlInput } from "@/lib/url-input";
 import type { CheckResult } from "@/lib/types";
 import { VerdictCard } from "./VerdictCard";
 
@@ -134,7 +135,12 @@ export function Checker({
         urlRef.current?.focus();
         return;
       }
-      const withScheme = /^https?:\/\//i.test(u) ? u : `https://${u}`;
+      const withScheme = normaliseUrlInput(u);
+      if (!withScheme) {
+        setError({ message: BAD_URL_MESSAGE, code: "bad_input" });
+        urlRef.current?.focus();
+        return;
+      }
       void run({ url: withScheme, intent: i });
     } else {
       const t = text.trim();

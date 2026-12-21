@@ -78,7 +78,7 @@ describe("per-month price billed annually", () => {
     expect(isQuotedPerMonth(599.88, "$599.88/yr ($49.99/mo)")).toBe(false);
   });
 
-  it("$499/month billed annually without the yearly charge: budget blocks, yearly charge flagged as not shown (bug 5)", () => {
+  it("$499/month billed annually without the yearly charge: budget blocks, yearly charge estimated and flagged as not shown (bug 5)", () => {
     const raw = extraction({
       price_today: ev(499, "Premium plan $499/month billed annually"),
       recurring_price: ev(499, "Premium plan $499/month billed annually"),
@@ -88,7 +88,9 @@ describe("per-month price billed annually", () => {
     expect(ex.billing_period.value).toBe("monthly");
     expect(ex.upfront_months?.value).toBe(12);
     const c = computeCosts(ex);
-    expect(c.first_year_total).toBeNull();
+    // Not printed on the page: estimated as 12 × $499.
+    expect(c.first_year_total).toBe(5988);
+    expect(c.first_year_is_estimate).toBe(true);
     expect(c.upfront_charge_unknown).toBe(true);
     expect(c.due_today).toBeNull();
     const r = evaluate(ex, rules());

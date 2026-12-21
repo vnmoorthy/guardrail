@@ -124,13 +124,34 @@ export function quoteShowsAmount(value: number, quote: string): boolean {
   return new RegExp(`(?<![\\d,.])${numberPattern(value)}(?!\\d|\\.\\d)`, "i").test(quote);
 }
 
-/** True if the quote shows this exact amount as a per-month price ("$499/month", "$499 per month"). */
+/** "per user", "/seat", "a member" between a price and its period ("$10 per user/month"). */
+const PER_SEAT = `(?:(?:/\\s*|per\\s+|a\\s+|each\\s+)(?:users?|seats?|members?|editors?|persons?|people|heads?|agents?)\\b\\s*,?\\s*)?`;
+
+/** True if the quote shows this exact amount as a per-month price ("$499/month", "$499 per month", "$10 per user/month"). */
 export function isQuotedPerMonth(value: number, quote: string): boolean {
   const re = new RegExp(
-    `(?<![\\d,.])${numberPattern(value)}(?![\\d.])\\s*(?:usd\\s*)?(?:/\\s*mo\\b|/\\s*month|per\\s+month|a\\s+month|each\\s+month|monthly|mo\\b)`,
+    `(?<![\\d,.])${numberPattern(value)}(?![\\d.])\\s*(?:usd\\s*)?${PER_SEAT}(?:/\\s*mo\\b|/\\s*month|per\\s+month|a\\s+month|each\\s+month|monthly|mo\\b)`,
     "i"
   );
   return re.test(quote);
+}
+
+/** True if the price is per user/seat ("$10 per user/month"). */
+export function isPerSeat(quote: string | null | undefined): boolean {
+  return !!quote && /(?:\/\s*|\bper\s+|\ba\s+|\beach\s+)(?:users?|seats?|members?|editors?)\b/i.test(quote);
+}
+
+/**
+ * The page text from where the quote starts to a little after it ends, so a
+ * price quoted alone ("$10") is read with the words that follow it on the
+ * page ("per user/month"). Null when the quote isn't found on the page.
+ */
+function quoteWithFollowing(quote: string, pageText: string, extra = 40): string | null {
+  const page = normaliseForMatch(pageText);
+  const q = normaliseForMatch(quote).replace(/^["'\s]+|["'\s.,;:]+$/g, "");
+  if (!q || q.includes("...") || q.includes("…")) return null;
+  const at = page.indexOf(q);
+  return at < 0 ? null : page.slice(at, at + q.length + extra);
 }
 
 /** "billed monthly", "monthly payments": a per-month price on an annual contract is paid month by month. */
@@ -145,16 +166,24 @@ const PAID_MONTHLY = /billed\s+monthly|monthly\s+(?:payments?|billing|installmen
  *   monthly price and mark a 12-month up-front term, so the real yearly
  *   charge is used when the page shows it and flagged as unknown when not.
  */
-export function fixPerMonthBilledAnnually(ex: Extraction): Extraction {
+export function fixPerMonthBilledAnnually(ex: Extraction, pageText?: string): Extraction {
   const quote = ex.recurring_price.quote ?? "";
-  if (
-    ex.billing_period.value !== "annual" ||
-    ex.recurring_price.value === null ||
-    !isQuotedPerMonth(ex.recurring_price.value, quote)
-  ) {
-    return ex;
-  }
+  const per = ex.recurring_price.value;
+  if (ex.billing_period.value !== "annual" || per === null || per <= 0) return ex;
+  // The price's own quote, or the words right after it on the page.
+  const following = pageText && quote ? quoteWithFollowing(quote, pageText) : null;
+  const perMonthIn = [quote, following].find((t): t is string => !!t && isQuotedPerMonth(per, t));
+  if (!perMonthIn) return ex;
   const billingQuote = ex.billing_period.quote ?? quote;
+  // The page prints the yearly total next to the monthly figure
+  // ("$120/year ($10/month)"): that is the up-front charge.
+  if (!ex.billed_upfront_total || ex.billed_upfront_total.value === null) {
+    const yearly = Math.round(per * 12 * 100) / 100;
+    const shown = [quote, following, ex.billing_period.quote, ex.price_today.quote].find(
+      (t): t is string => !!t && quoteShowsAmount(yearly, t)
+    );
+    if (shown) ex = { ...ex, billed_upfront_total: { value: yearly, quote: shown } };
+  }
   if (PAID_MONTHLY.test(`${quote} ${billingQuote}`)) {
     return {
       ...ex,
@@ -280,6 +309,53 @@ function sentencesShowing(pageText: string, amount: number | null): string[] {
     .filter((t) => t && quoteShowsAmount(amount, t));
 }
 
+/** A price or discount that lasts N months: "save 15% on their first 12 months", "$5/mo for the first 6 months". */
+const DISCOUNT_PERIOD =
+  /\b(?:save|saving|savings|off|discount(?:ed)?|promo(?:tional)?|intro(?:ductory)?|special\s+(?:price|offer|rate)|first\s+\d+\s*(?:months?|mos?\.?))\b/i;
+/** Wording that makes a term binding: a discount next to it is still a commitment. */
+const OBLIGATION =
+  /\b(?:commit(?:ment|ted|s)?|contracts?|agreements?|minimum|required|requires?|must|lock(?:ed|s|-in)?|terminat(?:e|ion)|cancell?ation\s+(?:fee|charge|penalty)|early\s+cancell?ation|binding|obligat\w*|term\s+(?:of|plan))\b|\b\d+\s*-?\s*(?:mo\.?|mos\.?|months?)\s+(?:[a-z]+\s+){0,3}plans?\b/i;
+
+/** The sentence of the page holding the quote, with a little text on either side. */
+function quoteContext(quote: string, pageText: string, extra = 80): string | null {
+  const page = normaliseForMatch(pageText);
+  const q = normaliseForMatch(quote).replace(/^["'\s]+|["'\s.,;:]+$/g, "");
+  if (!q || q.includes("...") || q.includes("…")) return null;
+  const at = page.indexOf(q);
+  return at < 0 ? null : page.slice(Math.max(0, at - extra), at + q.length + extra);
+}
+
+/**
+ * A discount or price period is not a commitment: "save 15% on their first
+ * 12 months" read as a 12-month commitment is cleared, with a note. Any
+ * obligation wording in the quote, right beside it on the page, or in any
+ * page sentence naming the same number of months keeps the commitment, so a
+ * page can't hide a real lock-in behind discount words.
+ */
+export function fixDiscountPeriodCommitment(ex: Extraction, pageText?: string): Extraction {
+  const c = ex.commitment_months;
+  const quote = c.quote;
+  if (c.value === null || !quote || !DISCOUNT_PERIOD.test(quote) || OBLIGATION.test(quote)) return ex;
+  if (ex.early_termination_fee.value !== null) return ex;
+  if (pageText !== undefined) {
+    const ctx = quoteContext(quote, pageText);
+    if (ctx === null || hasPlaceholder(quote) || OBLIGATION.test(ctx)) return ex;
+    const n = new RegExp(`(?<![\\d.])${c.value}\\s*-?\\s*(?:mo\\b|mos\\b|months?\\b|month-)`, "i");
+    const sameTerm = pageText
+      .split(/(?<=[.!?])\s+|\n+/)
+      .some((t) => n.test(t) && OBLIGATION.test(t));
+    if (sameTerm) return ex;
+  }
+  return {
+    ...ex,
+    commitment_months: { value: null, quote: null },
+    other_catches: [
+      ...ex.other_catches,
+      { name: `A discount or price for ${c.value} months, not a commitment: ${quote}`, quote },
+    ],
+  };
+}
+
 /**
  * Make the extraction internally consistent before the rules run:
  * a one-time purchase has no recurring price (the model sometimes copies the
@@ -346,6 +422,49 @@ export function normaliseExtraction(ex: Extraction, pageText?: string): Extracti
     if (pricePlan.length === 0) return true;
     return names.length > 0 && names.every((n) => pricePlan.some((p) => same(n, p)));
   };
+  // A trial counts only for the plan being priced: a trial whose quote or
+  // wording names another plan ("Enterprise: start free for 30 days" next to
+  // Team at $4/user/month) doesn't delay this plan's charges. When the plans
+  // can't be told apart, the trial is kept as before.
+  const trialText = [out.trial_days.quote, out.trial_converts_on_or_after.quote, out.trial_converts_on_or_after.value]
+    .filter((t): t is string => !!t)
+    .join(" ");
+  if (trialText && (out.trial_days.value !== null || out.trial_converts_on_or_after.value !== null)) {
+    const priced = out.recurring_price.value ?? out.price_today.value;
+    const byPrice =
+      priced === null ? [] : (out.plans ?? []).filter((p) => p.price !== null && Math.abs(p.price - priced) < 0.005);
+    // With a plans list, only its names count ("Advanced Security" is not a plan).
+    const listed = (out.plans ?? []).map((p) => normaliseForMatch(p.name)).filter((n) => n.length >= 3);
+    const namesIn = (t: string | null | undefined) =>
+      listed.length >= 2 ? planNamesIn(t, out).filter((n) => listed.includes(n)) : planNamesIn(t, out);
+    const pricedPlans = [
+      ...namesIn(out.price_today.quote ?? out.recurring_price.quote),
+      ...(byPrice.length === 1 ? [normaliseForMatch(byPrice[0].name)] : []),
+    ];
+    const trialPlans = namesIn(trialText);
+    const same = (a: string, b: string) => a.includes(b) || b.includes(a);
+    if (
+      pricedPlans.length > 0 &&
+      trialPlans.length > 0 &&
+      !trialPlans.some((t) => pricedPlans.some((p) => same(t, p)))
+    ) {
+      const days = out.trial_days.value;
+      out = {
+        ...out,
+        trial_days: { value: null, quote: null },
+        trial_converts_on_or_after: { value: null, quote: null },
+        trial_requires_card: undefined,
+        other_catches: [
+          ...out.other_catches,
+          {
+            name: `The page mentions a ${days ? `${days}-day ` : ""}trial for another plan; it doesn't apply to this one.`,
+            quote: out.trial_days.quote ?? out.trial_converts_on_or_after.quote ?? "",
+          },
+        ],
+      };
+    }
+  }
+
   if (out.renewal_price !== undefined || out.renewal_period !== undefined) {
     const rp = out.renewal_price;
     const per = out.renewal_period;
@@ -400,7 +519,7 @@ export function normaliseExtraction(ex: Extraction, pageText?: string): Extracti
       billing_period: { value: null, quote: null },
     };
   }
-  return fixPrepaidTerm(fixPerMonthBilledAnnually(out));
+  return fixPrepaidTerm(fixPerMonthBilledAnnually(fixDiscountPeriodCommitment(out, pageText), pageText));
 }
 
 /** "2% online store transaction fee" read as $2 becomes a 2% fee with no dollar amount. */

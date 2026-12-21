@@ -151,22 +151,27 @@ export async function saveRules(rules: Rules): Promise<Rules> {
  * Back to the defaults. Store lists and the agent pause are kept: they are the
  * user's own lists, not thresholds, and dropping the pause would loosen it.
  */
+/**
+ * Back to a clean state: the default rules, agents not paused, and no blocked
+ * stores, trusted stores or monthly total. Owner-only: the API route checks
+ * the owner, and the MCP server never offers it (agents can only tighten).
+ */
 export async function resetRules(): Promise<Rules> {
   const defaults = await loadDefaultRules();
   return exclusive(rulesPath(), async () => {
-    const current = await loadRulesForWrite();
-    const next = RulesSchema.parse({ ...defaults, ...pickKept(current) });
+    // Reads (and backs up a broken file as .bak) before overwriting.
+    await loadRulesForWrite();
+    const {
+      blocked_stores: _b,
+      trusted_stores: _t,
+      agent_purchases_paused: _p,
+      monthly_total_usd: _m,
+      ...clean
+    } = defaults;
+    const next = RulesSchema.parse(clean);
     await writeJsonAtomic(rulesPath(), next);
     return next;
   });
-}
-
-function pickKept(r: Rules): Partial<Rules> {
-  const out: Partial<Rules> = {};
-  if (r.blocked_stores?.length) out.blocked_stores = r.blocked_stores;
-  if (r.trusted_stores?.length) out.trusted_stores = r.trusted_stores;
-  if (r.agent_purchases_paused) out.agent_purchases_paused = true;
-  return out;
 }
 
 /**

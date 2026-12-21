@@ -118,7 +118,7 @@ describe("bug 5: per-month figures for terms billed up front", () => {
     const c = computeCosts(ex);
     expect(c).toMatchObject({ due_today: 95.88, recurring: 95.88, first_year_total: 95.88, prepaid_months: 12 });
   });
-  it("15 months up front without the charge: says it isn't shown", () => {
+  it("15 months up front without the charge: says it isn't shown and estimates it", () => {
     const ex = normaliseExtraction(
       extraction({
         recurring_price: ev(2.99, "$2.99/mo"),
@@ -127,7 +127,8 @@ describe("bug 5: per-month figures for terms billed up front", () => {
       })
     );
     const c = computeCosts(ex);
-    expect(c.first_year_total).toBeNull();
+    expect(c.first_year_total).toBe(44.85);
+    expect(c.first_year_is_estimate).toBe(true);
     expect(c.upfront_charge_unknown).toBe(true);
     expect(evaluate(ex, rules()).reasons.find((r) => r.rule === "prepaid")?.message).toContain("bills 15 months up front");
   });

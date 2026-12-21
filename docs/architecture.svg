@@ -48,8 +48,9 @@
     <rect x="56" y="170" width="210" height="110" rx="14" class="box"/>
     <text x="76" y="201" class="h">AI agent</text>
     <text x="76" y="221" class="m">MCP client (stdio)</text>
-    <text x="76" y="247" class="b">Claude Code, Claude Desktop</text>
-    <text x="76" y="264" class="s">must check before buying</text>
+    <text x="76" y="242" class="b">Claude Code, Claude Desktop</text>
+    <text x="76" y="258" class="s">must check before buying</text>
+    <text x="76" y="273" class="s">+ experimental hook</text>
   </g>
   <g>
     <rect x="56" y="318" width="210" height="110" rx="14" class="box"/>
@@ -68,14 +69,15 @@
 
   <!-- ============ Surfaces ============ -->
   <g>
-    <rect x="330" y="164" width="230" height="152" rx="14" class="box"/>
+    <rect x="330" y="164" width="230" height="160" rx="14" class="box"/>
     <text x="348" y="190" class="h">MCP server</text>
     <text x="348" y="208" class="mono tag">mcp/server.ts · stdio</text>
-    <text x="348" y="232" class="b">5 tools: check_purchase,</text>
-    <text x="348" y="249" class="b">compare_options, get_rules,</text>
-    <text x="348" y="266" class="b">update_rule, purchase_log</text>
-    <text x="348" y="290" class="m">Checks use the same core;</text>
-    <text x="348" y="305" class="m">rules + log share the store.</text>
+    <text x="348" y="230" class="b">6 tools: check_purchase,</text>
+    <text x="348" y="246" class="b">compare_options, get_rules,</text>
+    <text x="348" y="262" class="b">update_rule, purchase_log,</text>
+    <text x="348" y="278" class="b">pause_agent_purchases</text>
+    <text x="348" y="297" class="m">Hook refuses buy clicks with</text>
+    <text x="348" y="311" class="m">no fresh ALLOW in the log.</text>
   </g>
   <g>
     <rect x="330" y="344" width="230" height="150" rx="14" class="box"/>
@@ -153,11 +155,13 @@
   <path d="M 668 528 L 668 537" class="flow" marker-end="url(#arrow)"/>
 
   <!-- Rules store -->
-  <rect x="620" y="690" width="350" height="98" rx="14" class="soft"/>
-  <text x="640" y="718" class="h-sm">Your rules — rules.json</text>
-  <text x="640" y="740" class="b">monthly budget · subscriptions · longest commitment</text>
-  <text x="640" y="757" class="b">added fees · early-termination fees · free trials</text>
-  <text x="640" y="776" class="m">Edited on the Rules page or via MCP update_rule.</text>
+  <rect x="620" y="682" width="350" height="116" rx="14" class="soft"/>
+  <text x="640" y="708" class="h-sm">Your rules — rules.json</text>
+  <text x="640" y="729" class="b">budget · subscriptions · longest commitment</text>
+  <text x="640" y="745" class="b">added fees · early-termination fees · free trials</text>
+  <text x="640" y="761" class="b">spending controls: pause agents · blocked /</text>
+  <text x="640" y="777" class="b">trusted stores · monthly total</text>
+  <text x="640" y="792" class="m">Rules page, or MCP (stricter only).</text>
   <path d="M 900 686 L 900 618" class="flow-brand" marker-end="url(#arrow-brand)"/>
 
   <!-- ============ Verdict bus + pills ============ -->
@@ -178,7 +182,7 @@
 
   <!-- Activity log -->
   <path d="M 1392 458 L 1392 496" class="flow" marker-end="url(#arrow)"/>
-  <rect x="1294" y="500" width="196" height="118" rx="14" class="soft"/>
+  <rect x="1294" y="500" width="196" height="134" rx="14" class="soft"/>
   <text x="1312" y="527" class="h-sm">Activity log</text>
   <text x="1312" y="545" class="mono tag">data/activity_log.json</text>
   <text x="1312" y="568" class="b">Every check and “approve</text>
