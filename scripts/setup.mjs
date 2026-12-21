@@ -6,6 +6,7 @@
 // Flags: --skip-install, --skip-build (used by tests).
 import { spawnSync } from "node:child_process";
 import { readFileSync, statSync } from "node:fs";
+import { chmod } from "node:fs/promises";
 import path from "node:path";
 import {
   ENV_FILE, KEY_URL, MIN_NODE_MAJOR, ROOT, ask, bad, bold, claudeAddArgs, claudeAddCommand, confirm,
@@ -92,6 +93,8 @@ async function configureKey() {
     /* no .env.local yet */
   }
 
+  if (fileKey) await tighten();
+
   let key = "";
   if (envKey) {
     if (fileKey && fileKey !== envKey) {
@@ -126,6 +129,18 @@ async function configureKey() {
     ok("The key is already in .env.local.");
   }
   return check(key, false);
+}
+
+/** An existing .env.local holds a key: make it readable only by its owner. */
+async function tighten() {
+  if (process.platform === "win32") return;
+  try {
+    if ((statSync(ENV_FILE).mode & 0o077) === 0) return;
+    await chmod(ENV_FILE, 0o600);
+    ok(".env.local was readable by other users; it is now readable only by you (chmod 600).");
+  } catch {
+    warn("Couldn't restrict .env.local to your user. Run: chmod 600 .env.local");
+  }
 }
 
 async function promptKey() {

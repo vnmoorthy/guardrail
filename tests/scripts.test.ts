@@ -1,5 +1,5 @@
 import { spawnSync } from "child_process";
-import { cpSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync, mkdirSync } from "fs";
+import { chmodSync, cpSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync, mkdirSync } from "fs";
 import net from "net";
 import os from "os";
 import path from "path";
@@ -142,7 +142,9 @@ describe("npm run setup (non-interactive)", () => {
     expect(readEnvValue(env, "FIREWORKS_API_KEY")).toBe(secret);
     if (process.platform !== "win32") expect(statSync(path.join(dir, ".env.local")).mode & 0o777).toBe(0o600);
 
-    // A second run with a different key in the environment must not overwrite it.
+    // A second run with a different key in the environment must not overwrite it,
+    // and tightens a key file that others can read.
+    if (process.platform !== "win32") chmodSync(path.join(dir, ".env.local"), 0o644);
     const r2 = spawnSync(process.execPath, [path.join(dir, "scripts", "setup.mjs"), "--skip-install", "--skip-build"], {
       encoding: "utf8",
       env: { ...process.env, FIREWORKS_API_KEY: "other-key", GUARDRAIL_SKIP_KEY_CHECK: "1", CI: "1" },
@@ -150,5 +152,7 @@ describe("npm run setup (non-interactive)", () => {
     });
     expect(r2.status).toBe(0);
     expect(readEnvValue(readFileSync(path.join(dir, ".env.local"), "utf8"), "FIREWORKS_API_KEY")).toBe(secret);
+    if (process.platform !== "win32") expect(statSync(path.join(dir, ".env.local")).mode & 0o777).toBe(0o600);
+    expect(r2.stdout + r2.stderr).not.toContain(secret);
   });
 });
