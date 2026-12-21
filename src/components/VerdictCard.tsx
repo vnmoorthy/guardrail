@@ -536,6 +536,9 @@ export function VerdictCard({
   );
 }
 
+/** Non-breaking spaces: a model name or an amount never splits across lines on a phone. */
+const nb = (s: string) => s.replace(/ /g, "\u00a0");
+
 /** One quiet receipt line: what the model calls in this check cost, from list prices. */
 function CostReceipt({ cost }: { cost: CheckResult["cost"] }) {
   if (!cost) return null;
@@ -545,10 +548,10 @@ function CostReceipt({ cost }: { cost: CheckResult["cost"] }) {
   const text =
     tokens === 0 && cost.usd === 0
       ? "This check made no model call: $0."
-      : `This check cost about ${formatUsd(cost.usd)} on Fireworks. The same tokens on ${cmp.label}: about ${formatUsd(cmp.usd)}.`;
+      : `This check cost ${nb(`about ${formatUsd(cost.usd)}`)} on Fireworks. The same tokens on ${nb(cmp.label)}: ${nb(`about ${formatUsd(cmp.usd)}`)}.`;
   return (
     <p
-      className="font-mono text-[11px] leading-snug text-subtle break-words"
+      className="font-mono text-xs leading-snug text-muted break-words"
       title={`${cost.input_tokens.toLocaleString("en-US")} input tokens (${cost.cached_tokens.toLocaleString("en-US")} cached), ${cost.output_tokens.toLocaleString("en-US")} output tokens. List prices read ${PRICES_READ_ON}; not an invoice.`}
       data-testid="cost-receipt"
     >
