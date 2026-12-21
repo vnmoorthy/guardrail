@@ -3,7 +3,7 @@
   "name": "Guardrail — check the fine print before you pay",
   "short_name": "Guardrail",
   "version": "0.2.0",
-  "description": "Before you pay, Guardrail reads the real terms on the page, quotes the evidence and answers ALLOW, ASK ME or BLOCK against your money rules.",
+  "description": "Before you pay, Guardrail reads the page's real terms, quotes the evidence and answers Allow, Ask me or Block against your rules.",
   "minimum_chrome_version": "116",
   "icons": {
     "16": "icons/icon16.png",
