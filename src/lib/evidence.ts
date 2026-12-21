@@ -386,11 +386,15 @@ export function normaliseExtraction(ex: Extraction, pageText?: string): Extracti
     const priced = out.recurring_price.value ?? out.price_today.value;
     const byPrice =
       priced === null ? [] : (out.plans ?? []).filter((p) => p.price !== null && Math.abs(p.price - priced) < 0.005);
+    // With a plans list, only its names count ("Advanced Security" is not a plan).
+    const listed = (out.plans ?? []).map((p) => normaliseForMatch(p.name)).filter((n) => n.length >= 3);
+    const namesIn = (t: string | null | undefined) =>
+      listed.length >= 2 ? planNamesIn(t, out).filter((n) => listed.includes(n)) : planNamesIn(t, out);
     const pricedPlans = [
-      ...pricePlan,
+      ...namesIn(out.price_today.quote ?? out.recurring_price.quote),
       ...(byPrice.length === 1 ? [normaliseForMatch(byPrice[0].name)] : []),
     ];
-    const trialPlans = planNamesIn(trialText, out);
+    const trialPlans = namesIn(trialText);
     const same = (a: string, b: string) => a.includes(b) || b.includes(a);
     if (
       pricedPlans.length > 0 &&

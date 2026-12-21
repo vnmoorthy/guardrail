@@ -111,6 +111,22 @@ describe("a trial belongs to the plan being priced", () => {
     expect(note?.message).toContain("The page mentions a 30-day trial for another plan");
     expect(note?.severity).toBe("info");
   });
+  it("live GitHub wording: tier words outside the plans list ('Advanced Security') don't tie the trial to Team", () => {
+    const page =
+      "Team Advanced collaboration for individuals and organizations $4USDper user / month Enterprise $21USDper user / month Start free for 30 days";
+    const ex = extraction({
+      price_today: ev(4, "Team Advanced collaboration for individuals and organizations $4USDper user / month"),
+      recurring_price: ev(4, "$4USDper user / month"),
+      billing_period: ev("monthly" as const, "$4USDper user / month"),
+      trial_days: ev(30, "Start free for 30 days"),
+      trial_converts_on_or_after: ev("30-day free trial including GitHub Enterprise, Copilot, and Advanced Security", "Start free for 30 days"),
+      plans,
+    });
+    const r = judge(ex, page, { allow_subscriptions: "allow" });
+    expect(r.extraction.trial_days.value).toBeNull();
+    expect(r.reasons.some((x) => x.rule === "require_trial_reminder")).toBe(false);
+    expect(r.reasons.find((x) => x.rule === "other_catches")?.message).toContain("30-day trial for another plan");
+  });
   it("a trial for the priced plan still counts", () => {
     const ex = extraction({
       price_today: ev(0, "Start free for 30 days"),

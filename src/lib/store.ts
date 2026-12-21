@@ -159,6 +159,8 @@ export async function saveRules(rules: Rules): Promise<Rules> {
 export async function resetRules(): Promise<Rules> {
   const defaults = await loadDefaultRules();
   return exclusive(rulesPath(), async () => {
+    // Reads (and backs up a broken file as .bak) before overwriting.
+    await loadRulesForWrite();
     const {
       blocked_stores: _b,
       trusted_stores: _t,
