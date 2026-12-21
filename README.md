@@ -532,8 +532,9 @@ installer, the Claude Code hook, the cost receipt, the live demo page and the fi
 Fireworks Nexus (Claude Opus 5.5 and Nexus Auto).
 
 **In the Claude desktop app and Claude cloud sessions, directly on Anthropic:** competitor research, simulated-shopper tests
-(AI-driven test personas, not real users), code and security reviews, the pitch deck and the
-storyboard.
+(AI-driven test personas, not real users), code and security reviews, the pitch deck, the
+storyboard and the design mockups for the current theme (the app code that applies them was written through
+Nexus).
 
 **At runtime**, the app calls Fireworks-hosted **GLM 5.3 Flash Ultra-fast**, falling back to
 **GLM 5.3 Flash** (see [Models](#models)).
