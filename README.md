@@ -230,8 +230,9 @@ required", an up-front term, a top-up) count only when their quote is found on t
 - **QA pass, 20 public pricing pages** ([`.ralph/QA_REPORT.md`](.ralph/QA_REPORT.md)): **9 right,
   5 wrong, 6 couldn't read** — 9 of the 14 readable pages (64%) right. The wrong ones were multi-plan
   pages (Linear, Vercel, Cloudflare read as usage-based; Mailchimp's 12-month discount read as a
-  lock-in; GitHub's Enterprise trial applied to Team). These are the recorded numbers from that pass;
-  it has not been re-run since.
+  lock-in; GitHub's Enterprise trial applied to Team). These are the recorded numbers from that pass.
+  Fixes for the Mailchimp discount period and the GitHub trial-to-plan matching have since landed with
+  unit tests; the pass itself has not been re-run.
 - The three saved examples (ADT, Coursera Plus, PragProg) match their expected verdict on every
   benchmark run below, but a saved example is easier than an arbitrary live page. Read the quotes,
   not only the stamp.
