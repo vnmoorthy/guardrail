@@ -2,7 +2,7 @@
 
 ## Step 0 — Reset rules first (before anything else)
 
-Rules edited during rehearsal are saved in `data/rules.json` (gitignored) and change the verdicts below. Reset them before every run — in the app (Rules → **Reset to defaults** → **Reset**) or from a terminal:
+Rules edited during rehearsal are saved in `data/rules.json` (gitignored) and change the verdicts below. Reset them before every run (reset also un-pauses agents and clears blocked stores, trusted stores and the monthly total) — in the app (Rules → **Reset to defaults** → **Reset**) or from a terminal:
 
 ```bash
 cd "/path/to/guardrail"
@@ -94,7 +94,7 @@ Do **not** promise a fixed speed: the live card shows the real `latency_ms`, and
 3. Click **Save rules** → toast: *"Rules saved — every new check uses them"*.
 4. Click **Check** in the nav (`/`) and click the **The Pragmatic Programmer…** chip again.
    - Expected: **BLOCK** — *"Costs $39.99 — above your spending limit of $25 per purchase."* (verified with the live model)
-5. Click **Rules** → **Reset to defaults** → confirm **Reset** → toast *"Rules reset to the defaults"*.
+5. Click **Rules** → **Reset to defaults** → confirm **Reset** → toast *"Reset: default rules, agents un-paused, store lists and monthly total cleared"*.
 6. Back on **Check**, the PragProg chip is **ALLOW** again. (Or run the Step 0 `curl` reset.)
 
 Alternative flips (also verified):

@@ -1,4 +1,4 @@
-import { mkdirSync, mkdtempSync, writeFileSync } from "fs";
+import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "fs";
 import os from "os";
 import path from "path";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
@@ -147,12 +147,28 @@ describe("rules file compatibility and strictness", () => {
     await expect(updateRule("agent_purchases_paused", false, { stricterOnly: true })).rejects.toThrow(/stricter/);
     await expect(updateRule("blocked_stores", ["NOT A DOMAIN"])).rejects.toThrow(/Invalid/);
   });
-  it("reset keeps store lists and the pause", async () => {
-    await mutateRules((r) => ({ ...r, blocked_stores: ["adt.com"], agent_purchases_paused: true, monthly_total_usd: 50 }));
+  it("reset returns to a clean state: un-paused, no store lists, no monthly total", async () => {
+    await mutateRules((r) => ({
+      ...r,
+      monthly_budget_usd: 5,
+      blocked_stores: ["adt.com"],
+      trusted_stores: ["pragprog.com"],
+      agent_purchases_paused: true,
+      monthly_total_usd: 50,
+    }));
     const r = await resetRules();
-    expect(r.blocked_stores).toEqual(["adt.com"]);
-    expect(r.agent_purchases_paused).toBe(true);
-    expect(r.monthly_total_usd).toBeUndefined();
+    expect(r.monthly_budget_usd).toBe(DEFAULT_RULES.monthly_budget_usd);
+    expect(r.blocked_stores ?? []).toEqual([]);
+    expect(r.trusted_stores ?? []).toEqual([]);
+    expect(r.agent_purchases_paused ?? false).toBe(false);
+    expect(r.monthly_total_usd ?? null).toBeNull();
+    expect(await loadRules()).toEqual(r);
+  });
+  it("agents can't reset: no MCP tool for it, and updates from agents only tighten", async () => {
+    const server = readFileSync(path.join(process.cwd(), "mcp", "server.ts"), "utf8");
+    expect(server).not.toMatch(/resetRules|rules\/reset/);
+    await updateRule("agent_purchases_paused", true, { stricterOnly: true });
+    await expect(updateRule("agent_purchases_paused", false, { stricterOnly: true })).rejects.toThrow(/stricter/);
   });
 });
 

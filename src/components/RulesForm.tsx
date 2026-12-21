@@ -269,8 +269,15 @@ export function RulesForm() {
   const dirty = Boolean(
     draft && saved && (valid ? JSON.stringify(formPart(valid)) !== JSON.stringify(formPart(saved)) : true)
   );
+  // Reset also un-pauses agents and clears the store lists and monthly total,
+  // so it stays available while any of those is set.
   const isDefault = Boolean(
-    saved && defaults && JSON.stringify(formPart(saved)) === JSON.stringify(formPart(defaults))
+    saved &&
+      defaults &&
+      JSON.stringify(formPart(saved)) === JSON.stringify(formPart(defaults)) &&
+      !saved.agent_purchases_paused &&
+      !saved.blocked_stores?.length &&
+      !saved.trusted_stores?.length
   );
   const presets = PRESETS.map((p) => ({ ...p, rules: p.id === "balanced" ? defaults ?? undefined : p.rules }));
   const activePreset = presets.find((p) => same(p.rules, valid))?.id ?? null;
@@ -317,7 +324,7 @@ export function RulesForm() {
       setDraft(toDraft(json.rules));
       setShowErrors(false);
       setConfirmReset(false);
-      toast("Rules reset to the defaults");
+      toast("Reset: default rules, agents un-paused, store lists and monthly total cleared");
     } catch (e) {
       toast(e instanceof Error ? e.message : "Couldn't reset your rules", "error");
     } finally {
@@ -624,7 +631,9 @@ export function RulesForm() {
           <div className="ml-auto flex items-center gap-2">
             {confirmReset ? (
               <>
-                <span className="text-sm text-muted">Reset every rule?</span>
+                <span className="text-sm text-muted">
+                  Reset every rule to the defaults, un-pause agents, and clear blocked stores, trusted stores and the monthly total?
+                </span>
                 <button type="button" className="btn btn-danger h-9" onClick={reset} disabled={saving}>
                   Reset
                 </button>
