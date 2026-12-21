@@ -293,7 +293,7 @@ export function RulesForm() {
         >
           <NumberField
             id="rule-commitment"
-            suffix="months"
+            suffix={draft.max_commitment_months === "1" ? "month" : "months"}
             step="1"
             value={draft.max_commitment_months}
             onChange={(v) => set("max_commitment_months", v)}

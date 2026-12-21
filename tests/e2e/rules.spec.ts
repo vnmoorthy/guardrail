@@ -48,3 +48,13 @@ test("editing the spending limit and saving flips PragProg ALLOW → BLOCK; rese
   await page.goto("/");
   await runChip(page, CHIPS.pragprog, /^Allow$/);
 });
+
+test("commitment field says 'month' for 1 and 'months' for more", async ({ page }) => {
+  await page.goto("/rules");
+  const input = page.locator("#rule-commitment");
+  await expect(input).toBeVisible();
+  await input.fill("1");
+  await expect(page.getByText(/^month$/).first()).toBeVisible();
+  await input.fill("12");
+  await expect(page.getByText(/^months$/).first()).toBeVisible();
+});

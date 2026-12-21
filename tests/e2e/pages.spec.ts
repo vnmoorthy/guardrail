@@ -63,11 +63,9 @@ test.describe("mobile 390px layout", () => {
     });
   }
 
-  // BUG (app): on the home page at 390px the longest example chip ("The Pragmatic
-  // Programmer, 20th Anniversary Edition (ebook)") is nowrap and 415px wide, so the
-  // single-column grid item grows to 415px and the document scrollWidth becomes 431px
-  // (41px of horizontal scroll). Un-fixme once the chip can wrap or shrink.
-  test.fixme("/ has no horizontal scroll at 390px (known bug: long example chip overflows)", async ({ page }) => {
+  // Fixed: example chips now wrap (max-w-full whitespace-normal) and the checker
+  // column has min-w-0, so the home page fits a 390px viewport.
+  test("/ has no horizontal scroll at 390px", async ({ page }) => {
     await page.goto("/");
     await page.waitForLoadState("networkidle");
     const { scrollWidth, innerWidth } = await page.evaluate(() => ({
@@ -77,7 +75,7 @@ test.describe("mobile 390px layout", () => {
     expect(scrollWidth).toBeLessThanOrEqual(innerWidth);
   });
 
-  test.fixme("home checker works on mobile: chip → verdict card fits the viewport (known bug: same overflow)", async ({ page }) => {
+  test("home checker works on mobile: chip → verdict card fits the viewport", async ({ page }) => {
     await page.goto("/");
     await page.getByRole("button", { name: "The Pragmatic Programmer, 20th Anniversary Edition (ebook)", exact: true }).click();
     const card = page.locator("article[aria-labelledby='verdict-title']");

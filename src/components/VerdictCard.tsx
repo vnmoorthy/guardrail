@@ -70,14 +70,31 @@ function ReasonRow({ reason }: { reason: Reason }) {
   );
 }
 
-function Stat({ label, value, sub }: { label: string; value: string; sub?: string }) {
+function Stat({ label, value, sub, detail }: { label: string; value: string; sub?: string; detail?: string }) {
   return (
     <div className="min-w-0 rounded-xl border border-line bg-surface px-4 py-3">
       <dt className="text-xs font-medium text-muted">{label}</dt>
       <dd className="mt-1 break-words text-lg font-semibold tabular-nums tracking-tight">{value}</dd>
       {sub ? <dd className="mt-0.5 text-xs text-subtle">{sub}</dd> : null}
+      {detail ? (
+        <dd className="mt-1.5 break-words border-t border-line pt-1.5 text-xs leading-relaxed text-muted tabular-nums">
+          <span className="sr-only">How this is calculated: </span>
+          {detail}
+        </dd>
+      ) : null}
     </div>
   );
+}
+
+/** costs.first_year_breakdown is optional so the card works with older servers. */
+function firstYearBreakdown(costs: unknown): string | undefined {
+  const b = (costs as { first_year_breakdown?: unknown } | null | undefined)?.first_year_breakdown;
+  if (typeof b === "string" && b.trim()) return b.trim();
+  if (Array.isArray(b)) {
+    const parts = b.filter((x): x is string => typeof x === "string" && x.trim() !== "");
+    return parts.length ? parts.join(" + ") : undefined;
+  }
+  return undefined;
 }
 
 export function VerdictCard({
@@ -123,7 +140,8 @@ export function VerdictCard({
     a.click();
     a.remove();
     setTimeout(() => URL.revokeObjectURL(href), 1000);
-    toast(`Reminder saved — ${reminderLeadDays(trialDays)} days before the trial ends`);
+    const lead = reminderLeadDays(trialDays);
+    toast(`Reminder saved — ${lead} ${lead === 1 ? "day" : "days"} before the trial ends`);
   }
 
   async function approve() {
@@ -146,7 +164,7 @@ export function VerdictCard({
   }
 
   return (
-    <article className="card animate-rise overflow-hidden" aria-labelledby="verdict-title">
+    <article className="card animate-rise scroll-mt-24 overflow-hidden" aria-labelledby="verdict-title">
       <header className={`flex flex-wrap items-center gap-4 border-b px-5 py-5 sm:px-6 ${tone.box}`}>
         <span className={tone.text}>
           <DecisionIcon decision={result.decision} className="h-11 w-11" />
@@ -183,6 +201,7 @@ export function VerdictCard({
             label="First-year total"
             value={money(c.first_year_total, c.currency)}
             sub={c.first_year_total === null ? undefined : "Estimate at the listed price"}
+            detail={c.first_year_total === null ? undefined : firstYearBreakdown(c)}
           />
         </dl>
 

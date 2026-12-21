@@ -45,7 +45,7 @@ export default async function Home() {
   return (
     <div className="mx-auto max-w-5xl px-4 sm:px-6">
       <section className="grid gap-10 pb-16 pt-12 sm:pt-16 lg:grid-cols-[1fr_1.15fr] lg:gap-12">
-        <div className="lg:pt-6">
+        <div className="min-w-0 lg:sticky lg:top-20 lg:self-start lg:pt-6">
           <p className="mb-4 inline-flex items-center gap-2 rounded-full border border-line bg-surface px-3 py-1 text-xs font-medium text-muted">
             <span className="h-1.5 w-1.5 rounded-full bg-brand" aria-hidden="true" />
             Checks before you — or your agent — pay

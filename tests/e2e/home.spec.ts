@@ -66,3 +66,32 @@ test("PragProg example chip → ALLOW with no blocking reasons and evidence quot
   await expect(card.getByRole("button", { name: "Download trial reminder (.ics)" })).toHaveCount(0);
   await expect(card.getByRole("button", { name: "Approve anyway" })).toHaveCount(0);
 });
+
+test("verdict header clears the sticky nav when scrolled into view, and first-year total shows its breakdown", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto("/");
+  const card = await runChip(page, CHIPS.adt, /^Block$/);
+  // First-year breakdown (costs.first_year_breakdown) is visible in the card.
+  const firstYear = card.locator("dl > div").nth(2);
+  await expect(firstYear).toContainText("First-year total");
+  await expect(firstYear).toContainText(/\$\d/);
+  await expect(firstYear).toContainText(/\$599\.00 today \+ 11 × \$49\.99/);
+  // Scrolling the result into view leaves the verdict heading below the sticky nav.
+  const { headingTop, navBottom } = await page.evaluate(() => {
+    const wrap = document.querySelector(".scroll-mt-24");
+    wrap?.scrollIntoView();
+    const nav = document.querySelector("header.sticky");
+    return {
+      headingTop: document.getElementById("verdict-title")!.getBoundingClientRect().top,
+      navBottom: nav ? nav.getBoundingClientRect().bottom : 0,
+    };
+  });
+  expect(headingTop).toBeGreaterThanOrEqual(navBottom);
+  // At 1440px the hero column is sticky beside the long verdict.
+  const pos = await page.evaluate(
+    () => getComputedStyle(document.querySelector("section.grid > div:first-child")!).position
+  );
+  expect(pos).toBe("sticky");
+});

@@ -146,7 +146,7 @@ export function Checker({ examples }: { examples: ExampleChip[] }) {
   const keyMissing = health !== null && !health.keyConfigured;
 
   return (
-    <div className="space-y-6">
+    <div className="min-w-0 space-y-6">
       {keyMissing ? (
         <div role="alert" className="rounded-xl border border-ask-line bg-ask-soft px-4 py-3 text-sm">
           <p className="font-semibold text-ask">Guardrail isn&apos;t connected to its AI model yet</p>
@@ -227,7 +227,9 @@ export function Checker({ examples }: { examples: ExampleChip[] }) {
               <span>
                 <span className="kbd">⌘</span> <span className="kbd">Enter</span> to check
               </span>
-              <span className="tabular-nums">{text.length.toLocaleString()} characters</span>
+              <span className="tabular-nums">
+                {text.length.toLocaleString()} {text.length === 1 ? "character" : "characters"}
+              </span>
             </p>
           </div>
         )}
@@ -276,7 +278,7 @@ export function Checker({ examples }: { examples: ExampleChip[] }) {
                   onClick={() => tryExample(ex)}
                   disabled={loading}
                   aria-pressed={activeExample === ex.id}
-                  className={`btn h-9 rounded-full border px-3.5 text-[13px] ${
+                  className={`btn h-auto min-h-9 max-w-full whitespace-normal rounded-full border px-3.5 py-1.5 text-left text-[13px] ${
                     activeExample === ex.id
                       ? "border-fg bg-fg text-bg"
                       : "border-line-strong bg-surface text-fg hover:bg-surface-2"
@@ -290,7 +292,7 @@ export function Checker({ examples }: { examples: ExampleChip[] }) {
         </div>
       ) : null}
 
-      <div ref={resultRef} className="scroll-mt-20">
+      <div ref={resultRef} className="scroll-mt-24">
         {error ? <ErrorPanel error={error} onPaste={() => switchMode("text")} mode={mode} /> : null}
         {loading ? <LoadingCard /> : null}
         {result ? <VerdictCard result={result} onReset={reset} /> : null}
